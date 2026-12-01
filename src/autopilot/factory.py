@@ -41,9 +41,10 @@ def build_app():
     production = ProductionPipeline(
         ScriptAgent(llm), EdgeTTSProvider(), FFmpegRenderer(),
         storyboard_agent=storyboard_agent, quality_checker=VideoQualityChecker(),
+        visual_agent=visual_agent,
     )
     orchestrator = AutopilotOrchestrator(
-        topic_agent, research_agent, fact_checker, production, visual_agent=visual_agent,
+        topic_agent, research_agent, fact_checker, production,
     )
     runtime = ServiceRuntime(
         SQLiteJobStore(database_path), orchestrator, output_root, api_token,
