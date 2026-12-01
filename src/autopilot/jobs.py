@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -49,7 +50,7 @@ class SQLiteJobStore:
         self._lock = threading.RLock()
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -62,6 +63,18 @@ class SQLiteJobStore:
         connection = sqlite3.connect(self.database_path, timeout=15)
         connection.row_factory = sqlite3.Row
         return connection
+
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     @staticmethod
     def _from_row(row: sqlite3.Row) -> Job:
@@ -79,7 +92,7 @@ class SQLiteJobStore:
             id=uuid.uuid4().hex, status="queued", created_at=now, updated_at=now,
             output_dir=output_dir, metadata=metadata or {},
         )
-        with self._lock, self._connect() as connection:
+        with self._lock, self._connection() as connection:
             connection.execute(
                 "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (job.id, job.status, job.created_at, job.updated_at, job.output_dir,
