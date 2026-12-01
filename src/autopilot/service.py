@@ -174,25 +174,47 @@ _DASHBOARD = """<!doctype html>
 <title>AI YouTube Autopilot</title><style>
 :root{color-scheme:dark;font:16px system-ui;background:#0b0e13;color:#e8edf5}
 body{max-width:980px;margin:40px auto;padding:0 20px}h1{font-size:28px}
-p{color:#aab5c5}.panel{background:#151b25;border:1px solid #293345;border-radius:14px;padding:20px;margin:18px 0}
+p{color:#aab5c5}.panel,.job{background:#151b25;border:1px solid #293345;border-radius:14px;padding:20px;margin:18px 0}
 input,button{background:#0d131d;color:#eef;border:1px solid #39465b;border-radius:8px;padding:11px}
 button{cursor:pointer;background:#2459a6;border:0}button:hover{background:#3475ce}
-.row{display:flex;gap:10px;flex-wrap:wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c8dd}
-small{color:#92a0b3}.warning{color:#f3c779}
+button.secondary{background:#354154}.row{display:flex;gap:10px;flex-wrap:wrap}
+small,.muted{color:#92a0b3}.warning{color:#f3c779}.job h3{margin:0 0 8px}
+.status{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#9fc5ff}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c8dd}
 </style></head><body><h1>AI YouTube Autopilot</h1>
 <p>Cloud control panel · drafts require explicit approval · uploads are private by default</p>
-<div class="panel"><h3>Connect to your control API</h3><div class="row">
+<div class="panel"><h3>Control API</h3><div class="row">
 <input id="token" type="password" placeholder="API token" autocomplete="off">
-<button onclick="loadJobs()">Load jobs</button><button onclick="createJob()">Create Short</button></div>
-<p class="warning">Keep this token private. This browser page does not store it after reload.</p></div>
-<div class="panel"><h3>Jobs</h3><pre id="jobs">Enter your API token and load jobs.</pre></div>
+<button onclick="loadJobs()">Refresh jobs</button><button onclick="createJob()">Create Short</button>
+<button class="secondary" onclick="loadAnalytics()">Analytics</button></div>
+<p class="warning">Keep this token private. It is held only in this page until you close or reload it.</p>
+<pre id="analytics" class="muted"></pre></div>
+<div id="jobs"><p class="muted">Enter your API token and load jobs.</p></div>
 <script>
 async function api(path,method="GET",body){const token=document.getElementById("token").value;
 const response=await fetch(path,{method,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
 body:body?JSON.stringify(body):undefined});const data=await response.json();
 if(!response.ok)throw new Error(data.detail||response.statusText);return data}
-async function loadJobs(){try{document.getElementById("jobs").textContent=JSON.stringify(await api("/api/jobs"),null,2)}
-catch(e){document.getElementById("jobs").textContent=e.message}}
+async function loadJobs(){const root=document.getElementById("jobs");try{const jobs=await api("/api/jobs");
+root.replaceChildren();if(!jobs.length){root.textContent="No jobs yet.";return}
+for(const job of jobs){const card=document.createElement("section");card.className="job";
+const title=document.createElement("h3");title.textContent=job.topic||"New Short";
+const status=document.createElement("div");status.className="status";status.textContent=job.status;
+const id=document.createElement("small");id.textContent=job.id;
+const error=document.createElement("p");error.textContent=job.error||"";
+card.append(title,status,id,error);
+const actions=document.createElement("div");actions.className="row";
+function add(label,action){const button=document.createElement("button");button.textContent=label;
+button.onclick=async()=>{try{await api("/api/jobs/"+encodeURIComponent(job.id)+"/"+action,"POST");await loadJobs()}
+catch(e){error.textContent=e.message}};actions.append(button)}
+if(job.status==="awaiting_approval"){add("Approve","approve");add("Reject","reject")}
+if(job.status==="approved")add("Publish private","publish");
+if(job.status==="failed"||job.status==="paused")add("Retry","retry");
+card.append(actions);root.append(card)}}
+catch(e){root.textContent=e.message}}
 async function createJob(){try{await api("/api/jobs","POST",{language:"Polish"});await loadJobs()}
 catch(e){document.getElementById("jobs").textContent=e.message}}
+async function loadAnalytics(){try{document.getElementById("analytics").textContent=
+JSON.stringify(await api("/api/analytics?days=28"),null,2)}
+catch(e){document.getElementById("analytics").textContent=e.message}}
 </script></body></html>"""
