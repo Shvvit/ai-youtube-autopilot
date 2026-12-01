@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from autopilot.agents.research import ResearchAgent, _evidence_score
 from autopilot.agents.topics import RankedTopic, TopicIdea, TopicScores
@@ -36,7 +36,7 @@ class FakeProvider:
                 title=f"Materiał: {query}",
                 url=f"https://source{i}.example/article",
                 source=f"Source {i}",
-                published_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
+                published_at=datetime(2026, 12, 1, tzinfo=UTC),
             )
             for i in range(3)
         ]
