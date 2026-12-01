@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -95,8 +95,8 @@ class FFmpegRenderer:
                 "-loop", "1", "-framerate", "30", "-i", str(background.path),
                 "-i", str(voice.audio_path),
                 "-vf",
-                "scale=1080:1920:force_original_aspect_ratio=increase,"
-                f"crop=1080:1920,{subtitle_filter}",
+                ("scale=1080:1920:force_original_aspect_ratio=increase,"
+                f"crop=1080:1920,{subtitle_filter}"),
             ]
         command += [
             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast",
