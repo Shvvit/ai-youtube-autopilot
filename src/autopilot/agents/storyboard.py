@@ -40,9 +40,10 @@ class StoryboardAgent:
             "with title and scenes; each scene has scene_number, narration, duration_seconds, "
             "visual_query, visual_direction, claim_refs."
         )
+        full_narration = " ".join((script.hook, script.narration, script.closing))
         prompt = (
             f"Estimated duration: {script.estimated_seconds} seconds\n"
-            f"Title: {script.title}\nNarration: {script.narration}\n"
+            f"Title: {script.title}\nFull narration: {full_narration}\n"
             f"Verified claims: {json.dumps(sorted(allowed), ensure_ascii=False)}"
         )
         result = await self.client.chat(prompt, system=system)
@@ -57,7 +58,7 @@ class StoryboardAgent:
         total = sum(scene.duration_seconds for scene in scenes)
         if abs(total - script.estimated_seconds) > max(5, script.estimated_seconds * 0.2):
             raise ValueError("Storyboard scene durations differ too much from the script duration.")
-        source = script.narration.casefold()
+        source = full_narration.casefold()
         if any(scene.claim_refs and not set(scene.claim_refs).issubset(allowed) for scene in scenes):
             raise ValueError("Storyboard references a claim outside the verified script.")
         if not source or not all(
