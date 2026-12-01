@@ -1,0 +1,123 @@
+"""Conservative Wikimedia Commons visual discovery with explicit rights review."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+
+
+class AssetDiscoveryError(RuntimeError):
+    """Raised when an asset cannot be safely discovered or downloaded."""
+
+
+@dataclass(frozen=True)
+class CommonsCandidate:
+    title: str
+    image_url: str
+    page_url: str
+    license_name: str
+    attribution: str
+    requires_human_review: bool = True
+
+
+class WikimediaCommonsProvider:
+    """Search Commons for reusable images; never treat discovery as rights approval."""
+
+    API_URL = "https://commons.wikimedia.org/w/api.php"
+    ALLOWED_LICENSE_PREFIXES = ("CC0", "CC BY", "CC BY-SA", "Public domain")
+
+    def __init__(self, timeout_seconds: float = 15, max_bytes: int = 20_000_000) -> None:
+        if timeout_seconds <= 0 or max_bytes < 1024:
+            raise ValueError("Invalid asset provider limits.")
+        self.timeout_seconds = timeout_seconds
+        self.max_bytes = max_bytes
+
+    async def search(self, query: str, *, limit: int = 8) -> list[CommonsCandidate]:
+        if not query.strip() or not 1 <= limit <= 20:
+            raise ValueError("A query and a limit between 1 and 20 are required.")
+        params = {
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6,
+            "gsrlimit": limit, "prop": "imageinfo", "iiprop": "url|extmetadata",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client:
+                response = await client.get(self.API_URL, params=params)
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise AssetDiscoveryError("Wikimedia Commons search failed.") from exc
+
+        pages = payload.get("query", {}).get("pages", {})
+        candidates: list[CommonsCandidate] = []
+        for page in pages.values():
+            info = (page.get("imageinfo") or [{}])[0]
+            metadata = info.get("extmetadata", {})
+            license_name = self._metadata_value(metadata.get("LicenseShortName"))
+            if not any(license_name.startswith(prefix) for prefix in self.ALLOWED_LICENSE_PREFIXES):
+                continue
+            image_url = info.get("url", "")
+            parsed = urlsplit(image_url)
+            if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+                continue
+            artist = self._metadata_value(metadata.get("Artist"))
+            credit = self._metadata_value(metadata.get("Credit"))
+            attribution = artist or credit
+            if not attribution:
+                continue
+            candidates.append(CommonsCandidate(
+                title=page.get("title", "Untitled"),
+                image_url=image_url,
+                page_url=info.get("descriptionurl", ""),
+                license_name=license_name,
+                attribution=attribution,
+            ))
+        return candidates
+
+    @staticmethod
+    def _metadata_value(value: object) -> str:
+        if not isinstance(value, dict):
+            return ""
+        raw = value.get("value", "")
+        if not isinstance(raw, str):
+            return ""
+        # Commons extmetadata may contain HTML; retain a conservative plain-text label.
+        import re
+        return re.sub(r"<[^>]*>", " ", raw).replace("&nbsp;", " ").strip()
+
+    async def download(
+        self, candidate: CommonsCandidate, destination: Path, *, rights_confirmed: bool
+    ) -> Path:
+        if not rights_confirmed:
+            raise AssetDiscoveryError("Human rights review is required before downloading an asset.")
+        parsed = urlsplit(candidate.image_url)
+        if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+            raise AssetDiscoveryError("Image URL is outside the approved Wikimedia host.")
+        if not any(candidate.license_name.startswith(p) for p in self.ALLOWED_LICENSE_PREFIXES):
+            raise AssetDiscoveryError("Image license is not on the reusable-license allowlist.")
+        suffix = Path(parsed.path).suffix.lower()
+        if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+            raise AssetDiscoveryError("Unsupported raster image format.")
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client:
+                async with client.stream("GET", candidate.image_url) as response:
+                    response.raise_for_status()
+                    if "image/" not in response.headers.get("content-type", "").lower():
+                        raise AssetDiscoveryError("Wikimedia URL did not return an image.")
+                    length = int(response.headers.get("content-length", "0") or 0)
+                    if length > self.max_bytes:
+                        raise AssetDiscoveryError("Image exceeds the configured download limit.")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    total = 0
+                    with destination.open("wb") as output:
+                        async for chunk in response.aiter_bytes():
+                            total += len(chunk)
+                            if total > self.max_bytes:
+                                raise AssetDiscoveryError("Image exceeds the configured download limit.")
+                            output.write(chunk)
+        except (httpx.HTTPError, OSError, ValueError) as exc:
+            destination.unlink(missing_ok=True)
+            raise AssetDiscoveryError("Wikimedia image download failed.") from exc
+        return destination
