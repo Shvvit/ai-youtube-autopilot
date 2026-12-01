@@ -166,8 +166,8 @@ def create_app(
                 raise HTTPException(status_code=409, detail="Approve this job before publishing.")
             result = await asyncio.to_thread(
                 publisher.publish, Path(job.video_path or ""),
-                title=job.topic or "YouTube Short",
-                description=f"Sources and production manifest are stored with job {job.id}.",
+                title=(job.metadata or {}).get("script_title") or job.topic or "YouTube Short",
+                description=("Sources:\\n" + "\\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
                 approved=bool(job.approved_at), privacy_status="private",
             )
             updated = runtime.store.transition(
