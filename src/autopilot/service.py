@@ -80,7 +80,7 @@ def create_app(
         authorization: str | None = Header(default=None),
     ):
         runtime.authenticate(authorization)
-        job = runtime.store.create(str(runtime.output_root / "pending"))
+        job = runtime.store.create(str(runtime.output_root), metadata={"language": request.language})
         background.add_task(execute_job, job.id, request.language)
         return job.__dict__
 
@@ -104,7 +104,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="Job not found.") from exc
         except JobTransitionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        background.add_task(execute_job, job.id, "Polish")
+        background.add_task(execute_job, job.id, (job.metadata or {}).get("language", "Polish"))
         return job.__dict__
 
     @app.post("/api/jobs/{job_id}/approve")
