@@ -45,3 +45,14 @@ def test_commons_download_requires_human_approval(tmp_path: Path):
         asyncio.run(WikimediaCommonsProvider().download(
             candidate, tmp_path / "x.jpg", rights_confirmed=False
         ))
+
+
+def test_commons_license_allowlist_excludes_noncommercial_and_no_derivatives():
+    allowed = WikimediaCommonsProvider._allowed_license
+    assert allowed("CC0 1.0")
+    assert allowed("Public domain")
+    assert allowed("CC BY 4.0")
+    assert allowed("CC BY-SA 4.0")
+    assert not allowed("CC BY-NC 4.0")
+    assert not allowed("CC BY-ND 4.0")
+    assert not allowed("All rights reserved")
