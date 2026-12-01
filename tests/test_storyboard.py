@@ -15,33 +15,34 @@ class FakeClient:
         return SimpleNamespace(content=self.content)
 
 
-def test_storyboard_requires_verbatim_narration_and_verified_claims():
-    script = SimpleNamespace(
-        title="Testowy materiał",
-        narration="Pierwsza ważna informacja. Druga ważna informacja. Trzecia ważna informacja.",
-        citations=[SimpleNamespace(claim="Potwierdzony fakt naukowy.")],
-    )
-    data = {"title": "Storyboard testowy", "scenes": [
-        {"index": i, "narration_excerpt": excerpt, "visual_query": "laboratorium naukowe",
-         "on_screen_text": f"Fakt {i}", "claim": "Potwierdzony fakt naukowy."}
+def _storyboard(claim):
+    return {"title": "Storyboard testowy", "scenes": [
+        {"scene_number": i, "narration": excerpt, "duration_seconds": 10,
+         "visual_query": "laboratorium naukowe",
+         "visual_direction": "Zbliżenie na eksperyment w laboratorium",
+         "claim_refs": [claim]}
         for i, excerpt in enumerate([
             "Pierwsza ważna informacja.", "Druga ważna informacja.",
             "Trzecia ważna informacja."
         ], 1)
     ]}
-    result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).generate(script))
+
+
+def _script():
+    return SimpleNamespace(
+        title="Testowy materiał", estimated_seconds=30,
+        narration="Pierwsza ważna informacja. Druga ważna informacja. Trzecia ważna informacja.",
+        citations=[SimpleNamespace(claim="Potwierdzony fakt naukowy.")],
+    )
+
+
+def test_storyboard_requires_verbatim_narration_and_verified_claims():
+    data = _storyboard("Potwierdzony fakt naukowy.")
+    result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
     assert len(result.scenes) == 3
 
 
 def test_storyboard_rejects_unverified_claim():
-    script = SimpleNamespace(
-        title="Testowy materiał", narration="To jest fragment narracji. " * 3,
-        citations=[SimpleNamespace(claim="Znany i potwierdzony fakt.")],
-    )
-    data = {"title": "Storyboard", "scenes": [
-        {"index": i, "narration_excerpt": "To jest fragment narracji.",
-         "visual_query": "neutralne zdjęcie", "on_screen_text": "Informacja",
-         "claim": "Wymyślony fakt bez źródła."} for i in range(1, 4)
-    ]}
+    data = _storyboard("Wymyślony fakt bez źródła.")
     with pytest.raises(ValueError, match="outside the verified script"):
-        asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).generate(script))
+        asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
