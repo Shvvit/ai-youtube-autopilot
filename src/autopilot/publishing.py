@@ -73,7 +73,7 @@ class YouTubePublisher:
             raise PublishingDisabled("Public uploads require approval mode to remain enabled.")
         if not video_path.is_file() or video_path.stat().st_size == 0:
             raise PublishingError("Video file is missing or empty.")
-        today = date.today().isoformat()
+        today = datetime.now(UTC).date().isoformat()
         with sqlite3.connect(self.quota_database) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM upload_events WHERE substr(uploaded_at,1,10)=?", (today,)
@@ -88,7 +88,7 @@ class YouTubePublisher:
                 body={
                     "snippet": {"title": title[:100], "description": description[:5000],
                                 "categoryId": "27"},
-                    "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+                    "status": {"privacyStatus": privacy_status},
                 },
                 media_body=MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True),
             )
