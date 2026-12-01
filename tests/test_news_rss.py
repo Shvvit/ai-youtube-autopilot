@@ -5,13 +5,13 @@ import httpx
 from autopilot.providers.news_rss import GoogleNewsRSSProvider
 
 
-RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
+RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>Search</title>
 <item><title>Nowy przełom</title><link>https://example.com/story</link>
 <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
 <source url="https://example.com">Example News</source>
 <description>Opis artykułu</description></item>
-</channel></rss>"""
+</channel></rss>""".encode("utf-8")
 
 
 def test_google_news_rss_parses_article_fields() -> None:
