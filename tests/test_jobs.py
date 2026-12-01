@@ -28,3 +28,17 @@ def test_job_store_persists_and_rejects_invalid_limit(tmp_path: Path):
     assert SQLiteJobStore(path).get(job.id).id == job.id
     with pytest.raises(ValueError):
         store.list(0)
+
+
+def test_failed_job_can_be_retried_but_published_job_is_terminal(tmp_path: Path):
+    store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    job = store.create("/output")
+    store.transition(job.id, "running")
+    store.transition(job.id, "failed", error="Temporary provider outage")
+    assert store.transition(job.id, "queued").status == "queued"
+    store.transition(job.id, "running")
+    store.transition(job.id, "awaiting_approval")
+    store.transition(job.id, "approved")
+    store.transition(job.id, "published")
+    with pytest.raises(JobTransitionError):
+        store.transition(job.id, "queued")
