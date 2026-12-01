@@ -167,7 +167,7 @@ def create_app(
             result = await asyncio.to_thread(
                 publisher.publish, Path(job.video_path or ""),
                 title=(job.metadata or {}).get("script_title") or job.topic or "YouTube Short",
-                description=("Sources:\\n" + "\\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
+                description=("Sources:\n" + "\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
                 approved=bool(job.approved_at), privacy_status="private",
             )
             updated = runtime.store.transition(
