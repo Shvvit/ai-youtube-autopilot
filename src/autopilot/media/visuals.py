@@ -32,7 +32,7 @@ class VisualAssetAgent:
             asset = None
             for index, candidate in enumerate(candidates):
                 license_name = candidate.license_name.casefold()
-                if not license_name.startswith(("cc0", "public domain")):
+                if candidate.requires_human_review or not license_name.startswith(("cc0", "public domain")):
                     continue
                 suffix = Path(candidate.image_url.split("?", 1)[0]).suffix.lower()
                 destination = destination_dir / f"scene-{scene.scene_number}-{index}{suffix}"
