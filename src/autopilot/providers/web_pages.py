@@ -12,6 +12,7 @@ import socket
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
+from typing import ClassVar
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -32,8 +33,8 @@ class FetchedPage:
 
 
 class _TextExtractor(HTMLParser):
-    _SKIP = {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside", "form"}
-    _BLOCK = {"p", "div", "article", "section", "main", "h1", "h2", "h3", "h4", "li", "br"}
+    _SKIP: ClassVar[set[str]] = {"script", "style", "noscript", "svg", "nav", "footer", "header", "aside", "form"}
+    _BLOCK: ClassVar[set[str]] = {"p", "div", "article", "section", "main", "h1", "h2", "h3", "h4", "li", "br"}
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
