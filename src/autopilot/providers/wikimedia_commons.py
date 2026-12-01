@@ -60,7 +60,11 @@ class WikimediaCommonsProvider:
                 continue
             image_url = info.get("url", "")
             parsed = urlsplit(image_url)
+            page_url = info.get("descriptionurl", "")
+            page_parts = urlsplit(page_url)
             if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+                continue
+            if page_parts.scheme != "https" or page_parts.hostname != "commons.wikimedia.org":
                 continue
             artist = self._metadata_value(metadata.get("Artist"))
             credit = self._metadata_value(metadata.get("Credit"))
@@ -70,7 +74,7 @@ class WikimediaCommonsProvider:
             candidates.append(CommonsCandidate(
                 title=page.get("title", "Untitled"),
                 image_url=image_url,
-                page_url=info.get("descriptionurl", ""),
+                page_url=page_url,
                 license_name=license_name,
                 attribution=attribution,
             ))
