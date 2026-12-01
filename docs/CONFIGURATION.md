@@ -1,23 +1,38 @@
 # Configuration
 
-The project supports offline/test mode. All settings are read from environment variables; a local `.env` file is optional and must never be committed.
+All settings are read from environment variables; a local `.env` file is optional and must
+never be committed.
 
 ## OpenRouter
 
-- `OPENROUTER_API_KEY`: optional API key.
+- `OPENROUTER_API_KEY`: API key for model calls.
 - `OPENROUTER_BASE_URL`: defaults to `https://openrouter.ai/api/v1`.
 - `OPENROUTER_MODEL`: defaults to `openrouter/free`.
 - `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`: optional attribution headers.
 
-Do not assume a model is permanently free or available. The model gateway sends the configured model as-is and must not silently fall back to paid models.
+The configured model is used as-is. Availability and free-tier quotas can change; there is no
+silent switch to a paid model.
 
-## Safety
+## Remote service
 
-- `AUTOPILOT_UPLOADS_ENABLED=false` by default.
-- `AUTOPILOT_REQUIRE_APPROVAL=true` by default.
-- `AUTOPILOT_MAX_DAILY_UPLOADS=2` is a ceiling, not a target.
-- Keep OAuth credentials in the deployment secret manager.
+- `AUTOPILOT_API_TOKEN`: required bearer token, minimum 24 characters.
+- `AUTOPILOT_DATABASE_PATH`: SQLite database path; default `data/jobs.sqlite3`.
+- `AUTOPILOT_OUTPUT_DIR`: job artifacts root; default `data/jobs`.
+- `AUTOPILOT_ENV` and `AUTOPILOT_LOG_LEVEL`: environment/logging metadata.
 
-## Future cloud integrations
+## YouTube
 
-Cloudflare and YouTube variables are placeholders for later phases. The initial scaffold does not deploy workers, store files in R2, or publish videos.
+- `YOUTUBE_CREDENTIALS_JSON`: authorized OAuth user credential JSON, stored as a secret.
+- `AUTOPILOT_UPLOADS_ENABLED=false`: uploads disabled by default.
+- `AUTOPILOT_REQUIRE_APPROVAL=true`: explicit human approval required.
+- `AUTOPILOT_MAX_DAILY_UPLOADS=2`: maximum upload count, not a target.
+
+OAuth credentials need YouTube upload and Analytics read scopes. Re-authorize if access is
+expired or revoked. Never place the JSON in the repository.
+
+## Optional packages
+
+- `.[service]`: FastAPI and Uvicorn.
+- `.[voice]`: Edge TTS client (unofficial online integration).
+- `.[youtube]`: official Google API client dependencies.
+- `.[dev]`: pytest, pytest-cov and Ruff.
