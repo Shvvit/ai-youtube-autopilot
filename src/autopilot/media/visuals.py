@@ -1,0 +1,49 @@
+"""Conservative automated visual selection using CC0/public-domain Commons files."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from autopilot.agents.storyboard import Storyboard
+from autopilot.media.render import VisualAsset
+from autopilot.providers.wikimedia_commons import (
+    AssetDiscoveryError, WikimediaCommonsProvider,
+)
+
+
+class VisualAssetAgent:
+    """Download only CC0/public-domain candidates; other licenses need human review."""
+
+    def __init__(self, provider: WikimediaCommonsProvider, asset_dir: Path) -> None:
+        self.provider = provider
+        self.asset_dir = asset_dir
+
+    async def select(self, storyboard: Storyboard) -> list[VisualAsset | None]:
+        self.asset_dir.mkdir(parents=True, exist_ok=True)
+        selected: list[VisualAsset | None] = []
+        for scene in storyboard.scenes:
+            try:
+                candidates = await self.provider.search(scene.visual_query, limit=8)
+            except AssetDiscoveryError:
+                selected.append(None)
+                continue
+            asset = None
+            for index, candidate in enumerate(candidates):
+                license_name = candidate.license_name.casefold()
+                if not (license_name.startswith("cc0") or license_name.startswith("public domain")):
+                    continue
+                suffix = Path(candidate.image_url.split("?", 1)[0]).suffix.lower()
+                destination = self.asset_dir / f"scene-{scene.scene_number}-{index}{suffix}"
+                try:
+                    path = await self.provider.download(
+                        candidate, destination, rights_confirmed=True
+                    )
+                except AssetDiscoveryError:
+                    continue
+                asset = VisualAsset(
+                    path=path, source_url=candidate.page_url,
+                    license_name=candidate.license_name,
+                    attribution=candidate.attribution, rights_confirmed=True,
+                )
+                break
+            selected.append(asset)
+        return selected
