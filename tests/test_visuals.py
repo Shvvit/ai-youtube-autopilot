@@ -8,10 +8,10 @@ from autopilot.media.render import VisualAsset
 class FakeCommons:
     async def search(self, query, *, limit):
         return [
-            SimpleNamespace(license_name="CC BY 4.0", image_url="https://upload.wikimedia.org/a.jpg"),
+            SimpleNamespace(license_name="CC BY 4.0", image_url="https://upload.wikimedia.org/a.jpg", requires_human_review=True),
             SimpleNamespace(license_name="CC0 1.0", image_url="https://upload.wikimedia.org/b.jpg",
                             page_url="https://commons.wikimedia.org/wiki/File:b.jpg",
-                            attribution="Creator"),
+                            attribution="Creator", requires_human_review=False),
         ]
 
     async def download(self, candidate, destination, *, rights_confirmed):
