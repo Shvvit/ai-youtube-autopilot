@@ -12,7 +12,9 @@ A cloud-first, human-supervised system for researching, producing, reviewing, an
 
 ## Project status
 
-**Implemented foundation:** topic ideation, Google News RSS research, bounded public HTML retrieval, citation-validated claim assessment, and evidence-gated Shorts script drafting. These are Python modules with automated tests, not a deployed autonomous service. Fact-check output is only as reliable as the retrieved sources and model assessment; it is not a guarantee of truth. See [the roadmap](docs/ROADMAP.md), [topic pipeline](docs/TOPIC_PIPELINE.md), [Research Agent](docs/RESEARCH_AGENT.md), and [Fact-checker](docs/FACT_CHECKER.md).
+**Implemented foundation:** topic ideation, Google News RSS research, bounded public HTML retrieval, citation-validated claim assessment, evidence-gated Shorts script drafting, optional Polish TTS, SRT caption generation, and an FFmpeg vertical-video renderer. The production pipeline can create a local draft package on a configured worker. This is not a deployed autonomous service and does not upload to YouTube. Fact-check output is only as reliable as retrieved sources and model assessment; it is not a guarantee of truth.
+
+See [the roadmap](docs/ROADMAP.md), [topic pipeline](docs/TOPIC_PIPELINE.md), [Research Agent](docs/RESEARCH_AGENT.md), [Fact-checker](docs/FACT_CHECKER.md), and [media pipeline](docs/MEDIA_PIPELINE.md).
 
 ## Planned pipeline
 
@@ -20,8 +22,8 @@ A cloud-first, human-supervised system for researching, producing, reviewing, an
 2. Score ideas for audience interest, originality, factual confidence, and production feasibility.
 3. Research sources and assess claims against retrieved page text with validated quotations.
 4. Draft a short script using only claims that pass the evidence gate.
-5. Generate narration and visual assets using configured providers.
-6. Render a vertical video in a cloud worker.
+5. Generate narration and estimated-timing captions.
+6. Render a vertical draft in a remote worker.
 7. Run technical, factual, rights, and originality checks.
 8. Request human approval.
 9. Upload through the official YouTube API only when explicitly enabled.
@@ -51,6 +53,8 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
+For optional Polish speech synthesis, install `python -m pip install -e ".[voice]"`. The Edge TTS adapter uses an unofficial online client and is not guaranteed to remain free or available. FFmpeg must be installed on the remote render worker.
+
 Copy `.env.example` to `.env` and add an OpenRouter key only if testing the optional API integration. Never commit `.env`.
 
 ## Security
@@ -60,7 +64,8 @@ Copy `.env.example` to `.env` and add an OpenRouter key only if testing the opti
 - Public repository contents must contain placeholders only.
 - Uploading is disabled by default until OAuth is configured and publishing is explicitly enabled.
 - The web page fetcher limits URLs, redirects, time, response size, and content type. Production still requires network-level egress restrictions against private and metadata IP ranges.
-- Review licensing and usage terms for every generated or downloaded asset.
+- Visual assets require explicit rights metadata and attribution before rendering; this is a metadata check, not an automatic copyright determination.
+- Voice and rendering run on a configured worker, not on the owner's PC.
 
 ## License
 
