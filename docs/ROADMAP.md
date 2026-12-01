@@ -15,20 +15,25 @@ Status legend: [ ] planned, [x] implemented in the repository (tests/production 
 - [x] Claim extraction/assessment with source URL and exact-quote validation.
 - [x] Conservative two-host evidence gate for supported/contradicted claims.
 - [x] Script generation constrained to supported, cited claims.
-- [ ] End-to-end CLI/job orchestration and production brief export.
+- [ ] End-to-end discovery-to-production job orchestration and production brief export.
 - [ ] Human review queue and editorial approval UI.
 
-## Phase 2 — remote media production
-- [ ] Pluggable TTS providers.
-- [ ] Asset sourcing with license/attribution metadata.
-- [ ] Remote rendering worker and vertical-video template.
-- [ ] Quality checks for duration, aspect ratio, audio, captions, and black frames.
+## Phase 2 — draft media production
+- [x] Pluggable voice-provider interface.
+- [x] Optional Polish Edge TTS adapter.
+- [x] SRT caption generation (estimated timestamps; not word-level alignment).
+- [x] FFmpeg vertical 1080×1920 MP4 renderer for a background image or plain background.
+- [x] Rights metadata and attribution gate for background assets.
+- [x] Script-to-voice-to-video production pipeline.
+- [ ] Multi-scene storyboard and licensed visual asset sourcing.
+- [ ] Word-level caption alignment and audio/video quality checks.
 
 ## Phase 3 — dashboard and cloud state
 - [ ] Dashboard for jobs, previews, approvals, and logs.
 - [ ] Cloudflare D1 adapter.
 - [ ] Cloudflare R2 asset adapter.
 - [ ] Authentication and access controls.
+- [ ] Deploy and test a remote worker with FFmpeg and storage.
 
 ## Phase 4 — YouTube integration
 - [ ] OAuth flow and secure token storage.
