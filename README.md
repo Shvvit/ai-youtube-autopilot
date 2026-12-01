@@ -12,7 +12,7 @@ A cloud-first, human-supervised system for researching, producing, reviewing, an
 
 ## Project status
 
-**Phase: foundation / scaffolding.** This is an early development project, not yet a working autonomous publishing service. See [the roadmap](docs/ROADMAP.md).
+**Phase: topic ideation + first research adapter.** The repository now includes a model-based topic ideation agent and a Google News RSS research adapter with transparent evidence scoring. It is still not an autonomous video production or publishing service. See [the roadmap](docs/ROADMAP.md), [topic pipeline](docs/TOPIC_PIPELINE.md), and [Research Agent](docs/RESEARCH_AGENT.md).
 
 ## Planned pipeline
 
