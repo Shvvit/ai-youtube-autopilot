@@ -101,8 +101,10 @@ class WikimediaCommonsProvider:
         if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
             raise AssetDiscoveryError("Unsupported raster image format.")
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client:
-                async with client.stream("GET", candidate.image_url) as response:
+            async with (
+                httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client,
+                client.stream("GET", candidate.image_url) as response,
+            ):
                     response.raise_for_status()
                     if "image/" not in response.headers.get("content-type", "").lower():
                         raise AssetDiscoveryError("Wikimedia URL did not return an image.")
