@@ -25,8 +25,11 @@ Status legend: [ ] planned, [x] implemented in the repository (tests/production 
 - [x] FFmpeg vertical 1080×1920 MP4 renderer for a background image or plain background.
 - [x] Rights metadata and attribution gate for background assets.
 - [x] Script-to-voice-to-video production pipeline.
-- [ ] Multi-scene storyboard and licensed visual asset sourcing.
-- [ ] Word-level caption alignment and audio/video quality checks.
+- [x] Storyboard agent creates 3–8 ordered scenes tied to exact narration excerpts and verified claims.
+- [x] Wikimedia Commons visual discovery with license filtering and mandatory human rights review before download.
+- [x] FFprobe gate for audio/video streams, vertical resolution, duration, and manifest rights metadata.
+- [ ] Multi-scene FFmpeg rendering wired to storyboard scenes and selected assets.
+- [ ] Word-level caption alignment and perceptual audio/video quality checks.
 
 ## Phase 3 — dashboard and cloud state
 - [ ] Dashboard for jobs, previews, approvals, and logs.
