@@ -42,7 +42,10 @@ class ServiceRuntime:
             raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-def create_app(runtime: ServiceRuntime, publisher: Any | None = None) -> FastAPI:
+def create_app(
+    runtime: ServiceRuntime, publisher: Any | None = None,
+    analytics_reader: Any | None = None,
+) -> FastAPI:
     app = FastAPI(title="AI YouTube Autopilot", version="0.2.0")
 
     async def execute_job(job_id: str, language: str) -> None:
@@ -127,6 +130,18 @@ def create_app(runtime: ServiceRuntime, publisher: Any | None = None) -> FastAPI
         except JobTransitionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return job.__dict__
+
+    @app.get("/api/analytics")
+    async def analytics(authorization: str | None = Header(default=None), days: int = 28):
+        runtime.authenticate(authorization)
+        if analytics_reader is None:
+            raise HTTPException(status_code=503, detail="YouTube Analytics is not configured.")
+        try:
+            return await asyncio.to_thread(analytics_reader.fetch_daily, days=days)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Analytics request failed.") from exc
 
     @app.post("/api/jobs/{job_id}/publish")
     async def publish_job(job_id: str, authorization: str | None = Header(default=None)):
