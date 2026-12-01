@@ -103,3 +103,45 @@ def test_renderer_uses_argument_list_and_writes_manifest(tmp_path: Path, monkeyp
     assert result.video_path.is_file()
     assert result.manifest_path.is_file()
     assert '"width": 1080' in result.manifest_path.read_text(encoding="utf-8")
+
+
+def test_renderer_builds_multi_scene_filter_graph(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    audio = tmp_path / "voice.mp3"
+    captions = tmp_path / "captions.srt"
+    image_a = tmp_path / "a.jpg"
+    image_b = tmp_path / "b.jpg"
+    audio.write_bytes(b"a" * 2048)
+    captions.write_text("1\\n00:00:00,000 --> 00:00:02,000\\nTest\\n", encoding="utf-8")
+    image_a.write_bytes(b"x" * 100)
+    image_b.write_bytes(b"y" * 100)
+    voice = SimpleNamespace(audio_path=audio, captions_path=captions, voice="pl-PL-ZofiaNeural")
+    assets = [
+        VisualAsset(image_a, "https://images.example/a.jpg", "CC BY 4.0", "Creator A", True),
+        VisualAsset(image_b, "https://images.example/b.jpg", "CC0", "Creator B", True),
+    ]
+    monkeypatch.setattr("autopilot.media.render.shutil.which", lambda name: "/usr/bin/ffmpeg")
+
+    def fake_run(command, **kwargs):
+        assert kwargs["shell"] is False
+        assert "-filter_complex" in command
+        graph = command[command.index("-filter_complex") + 1]
+        assert "concat=n=2" in graph
+        assert "[vout]" in graph
+        Path(command[-1]).write_bytes(b"m" * 12_000)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("autopilot.media.render.subprocess.run", fake_run)
+    result = FFmpegRenderer().render(
+        voice, tmp_path / "multi", scene_assets=assets, duration_seconds=40
+    )
+    manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["scene_count"] == 2
+    assert len(manifest["visual_assets"]) == 2
+
+
+def test_renderer_rejects_unconfirmed_scene_asset(tmp_path: Path) -> None:
+    image = tmp_path / "scene.jpg"
+    image.write_bytes(b"x" * 100)
+    asset = VisualAsset(image, "https://images.example/scene.jpg", "CC BY", "Creator", False)
+    with pytest.raises(RenderError, match="rights"):
+        FFmpegRenderer()._validate_asset(asset)
