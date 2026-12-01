@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 import httpx
@@ -30,10 +31,8 @@ class WikimediaCommonsProvider:
 
     @classmethod
     def _allowed_license(cls, value: str) -> bool:
-        import re
-
         return value.startswith(cls.ALLOWED_LICENSE_PREFIXES) or bool(
-            re.fullmatch(r"CC BY(?:-SA)? (?:2\\.0|3\\.0|4\\.0)", value)
+            re.fullmatch(r"CC BY(?:-SA)? (?:2\.0|3\.0|4\.0)", value)
         )
 
     def __init__(self, timeout_seconds: float = 15, max_bytes: int = 20_000_000) -> None:
