@@ -4,36 +4,47 @@ from types import SimpleNamespace
 
 import pytest
 
-from autopilot.media.quality import FFprobeQualityChecker, QualityCheckError
+from autopilot.media.quality import QualityCheckError, VideoQualityChecker
 
 
-def test_quality_checker_validates_streams_and_vertical_video(tmp_path, monkeypatch):
+def test_quality_checker_validates_streams_vertical_video_and_duration(tmp_path, monkeypatch):
     video = tmp_path / "short.mp4"
+    captions = tmp_path / "captions.srt"
     manifest = tmp_path / "production-manifest.json"
     video.write_bytes(b"x" * 12000)
+    captions.write_text("1\\n00:00:00,000 --> 00:00:02,000\\nTest\\n", encoding="utf-8")
     manifest.write_text(json.dumps({"visual_assets": []}), encoding="utf-8")
-    artifact = SimpleNamespace(video_path=video, manifest_path=manifest)
     monkeypatch.setattr("autopilot.media.quality.shutil.which", lambda _: "/usr/bin/ffprobe")
     monkeypatch.setattr("autopilot.media.quality.subprocess.run", lambda *a, **k: SimpleNamespace(
         stdout=json.dumps({"streams": [
-            {"codec_type": "video", "width": 1080, "height": 1920},
+            {"codec_type": "video", "width": 1080, "height": 1920, "r_frame_rate": "30/1"},
             {"codec_type": "audio"},
         ], "format": {"duration": "42.5"}})
     ))
-    report = FFprobeQualityChecker().check(artifact)
+    report = VideoQualityChecker().check(video, captions_path=captions, manifest_path=manifest)
     assert report.passed and report.duration_seconds == 42.5
+    assert report.fps == 30
 
 
 def test_quality_checker_rejects_missing_audio(tmp_path, monkeypatch):
     video = tmp_path / "short.mp4"
-    manifest = tmp_path / "production-manifest.json"
     video.write_bytes(b"x" * 12000)
-    manifest.write_text('{"visual_assets": []}', encoding="utf-8")
-    artifact = SimpleNamespace(video_path=video, manifest_path=manifest)
     monkeypatch.setattr("autopilot.media.quality.shutil.which", lambda _: "/usr/bin/ffprobe")
     monkeypatch.setattr("autopilot.media.quality.subprocess.run", lambda *a, **k: SimpleNamespace(
-        stdout=json.dumps({"streams": [{"codec_type": "video", "width": 1080, "height": 1920}],
-                           "format": {"duration": "42"}})
+        stdout=json.dumps({"streams": [
+            {"codec_type": "video", "width": 1080, "height": 1920, "r_frame_rate": "30/1"}
+        ], "format": {"duration": "42"}})
     ))
     with pytest.raises(QualityCheckError, match="both video and audio"):
-        FFprobeQualityChecker().check(artifact)
+        VideoQualityChecker().check(video)
+
+
+def test_quality_checker_rejects_unconfirmed_asset_rights(tmp_path, monkeypatch):
+    video = tmp_path / "short.mp4"
+    manifest = tmp_path / "production-manifest.json"
+    video.write_bytes(b"x" * 12000)
+    manifest.write_text(json.dumps({"visual_assets": [
+        {"rights_confirmed": False, "license": "CC BY", "attribution": "Creator"}
+    ]}), encoding="utf-8")
+    with pytest.raises(QualityCheckError, match="rights metadata"):
+        VideoQualityChecker().check(video, manifest_path=manifest)
