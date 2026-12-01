@@ -30,3 +30,12 @@ jobs:
         run: python -m pytest
       - name: Check lint
         run: ruff check .
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build remote worker image
+        run: docker build --tag ai-youtube-autopilot:ci .
