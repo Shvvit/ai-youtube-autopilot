@@ -1,57 +1,59 @@
 # Roadmap
 
-Status legend: [ ] planned, [x] implemented in the repository (tests/production deployment may still be pending).
+Status legend: [x] implemented in the repository; [ ] still planned or requires deployment validation. "MVP code complete" does not mean deployed, production-hardened, or unlimited/free hosting.
 
-## Phase 0 — repository foundation
-- [x] Public repository scaffold and MIT license.
-- [x] Safe environment-variable configuration.
-- [x] Optional OpenRouter client with offline-friendly behavior.
-- [x] Automated tests and CI workflow.
+## Phase 0 — foundation
+- [x] Public repository scaffold, MIT license, configuration and CI.
+- [x] OpenRouter client with explicit error handling and no silent paid fallback.
+- [x] Automated tests and Ruff lint.
 
 ## Phase 1 — editorial pipeline
-- [x] Topic candidate schema and deterministic scoring.
-- [x] Google News RSS research adapter and evidence ranking.
-- [x] Bounded public HTML fetcher with SSRF mitigations and response limits.
-- [x] Claim extraction/assessment with source URL and exact-quote validation.
-- [x] Conservative two-host evidence gate for supported/contradicted claims.
-- [x] Script generation constrained to supported, cited claims.
-- [ ] End-to-end discovery-to-production job orchestration and production brief export.
-- [ ] Human review queue and editorial approval UI.
+- [x] Topic ideation and deterministic scoring.
+- [x] Google News RSS research and bounded public HTML retrieval.
+- [x] Claim extraction/assessment with fetched-source URLs and exact-quote validation.
+- [x] Conservative two-host corroboration gate.
+- [x] Evidence-constrained Shorts script generation.
+- [x] 3–8-scene storyboard constrained to verified claims and exact script excerpts.
+- [x] End-to-end topic → research → fact-check → script job orchestration.
+- [x] JSON production artifacts for topics, research, fact-check, script and storyboard.
 
-## Phase 2 — draft media production
-- [x] Pluggable voice-provider interface.
-- [x] Optional Polish Edge TTS adapter.
-- [x] SRT caption generation (estimated timestamps; not word-level alignment).
-- [x] FFmpeg vertical 1080×1920 MP4 renderer for a background image or plain background.
-- [x] Rights metadata and attribution gate for background assets.
-- [x] Script-to-voice-to-video production pipeline.
-- [x] Storyboard agent creates 3–8 ordered scenes tied to exact narration excerpts and verified claims.
-- [x] Wikimedia Commons visual discovery with license filtering and mandatory human rights review before download.
-- [x] FFprobe gate for audio/video streams, vertical resolution, duration, and manifest rights metadata.
-- [x] Multi-scene FFmpeg renderer with 2–8 ordered visual inputs, caption overlay, and per-asset rights manifest.
-- [ ] Word-level caption alignment and perceptual audio/video quality checks.
+## Phase 2 — media production
+- [x] Optional Polish TTS and estimated SRT captions.
+- [x] Wikimedia Commons discovery with CC0/public-domain-only automatic selection.
+- [x] Rights metadata and attribution in the production manifest; other licenses are not auto-selected.
+- [x] Multi-scene 1080×1920 / 30 fps FFmpeg rendering.
+- [x] FFprobe checks for video/audio streams, resolution, frame rate, duration and rights metadata.
+- [x] Quality-gate failure prevents a draft from entering the approval queue.
+- [ ] Word-level caption alignment and perceptual audio/video quality analysis.
 
-## Phase 3 — dashboard and cloud state
-- [ ] Dashboard for jobs, previews, approvals, and logs.
-- [ ] Cloudflare D1 adapter.
-- [ ] Cloudflare R2 asset adapter.
-- [ ] Authentication and access controls.
-- [ ] Deploy and test a remote worker with FFmpeg and storage.
+## Phase 3 — control plane and worker
+- [x] FastAPI dashboard and authenticated job API.
+- [x] SQLite persistent job state, status transitions, approval/rejection and retry.
+- [x] Environment-driven remote worker assembly and command-line entrypoint.
+- [x] Deployment guide for HTTPS, persistent disk, secrets and remote FFmpeg.
+- [ ] Actual cloud deployment, TLS/domain setup, backups, monitoring and restore test.
+- [ ] Multi-worker queue/locking and external object storage (SQLite currently assumes one worker volume).
 
-## Phase 4 — YouTube integration
-- [ ] OAuth flow and secure token storage.
-- [ ] Private/unlisted test upload.
-- [ ] Approval-gated publishing.
-- [ ] Daily quotas, retry policy, and kill switch.
-- [ ] Analytics ingestion.
+## Phase 4 — YouTube
+- [x] Optional official YouTube Data API upload adapter.
+- [x] Explicit approval gate, private-by-default upload, daily quota ledger and uploads disabled by default.
+- [x] Read-only YouTube Analytics adapter and authenticated endpoint.
+- [ ] Complete OAuth consent/refresh lifecycle validation on the target channel.
+- [ ] Real private/unlisted test upload and end-to-end verification.
+- [ ] Automated analytics feedback into topic selection.
 
-## Phase 5 — supervised autonomy
-- [ ] Scheduled topic discovery.
-- [ ] Feedback loop based on channel analytics.
-- [ ] Duplicate / low-value content detection.
-- [ ] Operational monitoring and budget/quota guardrails.
+## Phase 5 — supervised operation
+- [x] External scheduler can trigger authenticated job creation through the API.
+- [x] Failed jobs can be retried explicitly; provider errors are visible.
+- [ ] Configure and verify a real external schedule and alerting.
+- [ ] Duplicate-content/originality scoring and channel-specific editorial feedback.
+- [ ] Long-running soak tests, quota simulations and recovery tests.
+
+## MVP completion criteria
+
+The repository includes the complete application path from topic discovery through a quality-checked draft, a dashboard/API, an approval gate, optional YouTube publishing, and analytics access. The remaining unchecked items are deployment/operations and advanced quality improvements. Do not claim production readiness until those items are validated on the actual cloud account and YouTube channel.
 
 ## Non-goals
-- No local GPU/CPU inference or rendering on the owner's PC.
-- No bypassing platform limits, copyright, or YouTube policies.
+- No local GPU/CPU inference or video rendering on the owner's PC.
+- No copyright bypass, platform-limit bypass, or silent switch to paid providers.
 - No promise of unlimited operation on free tiers.
