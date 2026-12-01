@@ -31,6 +31,7 @@ TTS, FFmpeg and quality components from environment settings.
 
 The dashboard is served at `/`; authenticated API endpoints use a bearer token:
 - `GET /api/jobs` and `GET /api/jobs/{id}`
+- `GET /api/jobs/{id}/video` for authenticated draft preview
 - `POST /api/jobs` with `{"language":"Polish"}`
 - `POST /api/jobs/{id}/retry` for failed/paused jobs
 - `POST /api/jobs/{id}/approve` and `POST /api/jobs/{id}/reject`
