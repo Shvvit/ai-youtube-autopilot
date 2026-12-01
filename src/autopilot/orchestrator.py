@@ -67,4 +67,5 @@ class AutopilotOrchestrator:
             "manifest_path": str(result.render.manifest_path),
             "quality_passed": result.quality.passed if result.quality else None,
             "script_title": result.script.title,
+            "source_urls": [page.final_url for page in report.sources],
         }
