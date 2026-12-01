@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from autopilot.agents.fact_check import FactCheckAgent
+from autopilot.analytics import YouTubeAnalyticsReader
 from autopilot.agents.research import ResearchAgent
 from autopilot.agents.scripts import ScriptAgent
 from autopilot.agents.storyboard import StoryboardAgent
@@ -50,7 +51,8 @@ def build_app():
         SQLiteJobStore(database_path), orchestrator, output_root, api_token,
     )
     publisher = YouTubePublisher(settings, database_path)
-    return create_app(runtime, publisher=publisher)
+    analytics_reader = YouTubeAnalyticsReader(settings)
+    return create_app(runtime, publisher=publisher, analytics_reader=analytics_reader)
 
 
 app = build_app()
