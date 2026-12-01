@@ -1,19 +1,22 @@
 # Roadmap
 
-Status legend: [ ] planned, [x] implemented in the repository (tests/deployment may still be pending).
+Status legend: [ ] planned, [x] implemented in the repository (tests/production deployment may still be pending).
 
 ## Phase 0 — repository foundation
 - [x] Public repository scaffold and MIT license.
 - [x] Safe environment-variable configuration.
 - [x] Optional OpenRouter client with offline-friendly behavior.
-- [ ] Automated tests and CI verification.
+- [x] Automated tests and CI workflow.
 
-## Phase 1 — first useful vertical slice
-- [ ] Topic candidate schema and scoring.
-- [ ] Research source records and citation tracking.
-- [ ] Script generation with structured output.
-- [ ] Human review queue.
-- [ ] Export a production brief for one Short.
+## Phase 1 — editorial pipeline
+- [x] Topic candidate schema and deterministic scoring.
+- [x] Google News RSS research adapter and evidence ranking.
+- [x] Bounded public HTML fetcher with SSRF mitigations and response limits.
+- [x] Claim extraction/assessment with source URL and exact-quote validation.
+- [x] Conservative two-host evidence gate for supported/contradicted claims.
+- [x] Script generation constrained to supported, cited claims.
+- [ ] End-to-end CLI/job orchestration and production brief export.
+- [ ] Human review queue and editorial approval UI.
 
 ## Phase 2 — remote media production
 - [ ] Pluggable TTS providers.
