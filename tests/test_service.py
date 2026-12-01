@@ -12,7 +12,9 @@ from autopilot.service import ServiceRuntime, create_app
 class FakeOrchestrator:
     async def run(self, output_dir: Path, *, language: str):
         output_dir.mkdir(parents=True, exist_ok=True)
-        return {"topic": "Test topic", "video_path": str(output_dir / "short.mp4"),
+        video = output_dir / "short.mp4"
+        video.write_bytes(b"test mp4 bytes")
+        return {"topic": "Test topic", "video_path": str(video),
                 "manifest_path": "", "quality_passed": True, "script_title": "Test"}
 
 
@@ -34,6 +36,8 @@ def test_control_api_auth_and_job_creation(tmp_path: Path):
     job = client.get("/api/jobs/" + job_id, headers={"Authorization": "Bearer " + token})
     assert job.status_code == 200
     assert job.json()["status"] == "awaiting_approval"
+    preview = client.get("/api/jobs/" + job_id + "/video", headers={"Authorization": "Bearer " + token})
+    assert preview.status_code == 200 and preview.content == b"test mp4 bytes"
     assert client.post("/api/jobs/" + job_id + "/approve",
                        headers={"Authorization": "Bearer " + token}).json()["status"] == "approved"
     assert client.get("/api/analytics", headers={"Authorization": "Bearer " + token}).json()
