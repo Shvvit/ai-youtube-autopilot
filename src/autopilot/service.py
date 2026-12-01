@@ -83,6 +83,14 @@ def create_app(runtime: ServiceRuntime, publisher: Any | None = None) -> FastAPI
         background.add_task(execute_job, job.id, request.language)
         return job.__dict__
 
+    @app.get("/api/jobs/{job_id}")
+    async def get_job(job_id: str, authorization: str | None = Header(default=None)):
+        runtime.authenticate(authorization)
+        job = runtime.store.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        return job.__dict__
+
     @app.post("/api/jobs/{job_id}/approve")
     async def approve_job(job_id: str, authorization: str | None = Header(default=None)):
         runtime.authenticate(authorization)
