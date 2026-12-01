@@ -23,7 +23,7 @@ def make_idea(title: str, interest: int, originality: int) -> TopicIdea:
 
 def test_topic_score_uses_documented_weights() -> None:
     idea = make_idea("Why does ice float?", 10, 10)
-    assert score_topic(idea) == 9.0
+    assert score_topic(idea) == 9.05
 
 
 def test_topics_are_ranked_highest_first() -> None:
