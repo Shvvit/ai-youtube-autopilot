@@ -58,7 +58,7 @@ class ProductionPipeline:
 
         storyboard = None
         if self.storyboard_agent is not None:
-            storyboard = await self.storyboard_agent.generate(script)
+            storyboard = await self.storyboard_agent.create(script)
             (output_dir / "storyboard.json").write_text(
                 json.dumps(storyboard.model_dump(mode="json"), ensure_ascii=False, indent=2),
                 encoding="utf-8",
