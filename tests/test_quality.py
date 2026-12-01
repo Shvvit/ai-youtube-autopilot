@@ -35,5 +35,5 @@ def test_quality_checker_rejects_missing_audio(tmp_path, monkeypatch):
         stdout=json.dumps({"streams": [{"codec_type": "video", "width": 1080, "height": 1920}],
                            "format": {"duration": "42"}})
     ))
-    with pytest.raises(QualityCheckError, match="both audio and video"):
+    with pytest.raises(QualityCheckError, match="both video and audio"):
         FFprobeQualityChecker().check(artifact)
