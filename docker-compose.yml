@@ -1,0 +1,16 @@
+services:
+  autopilot:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AUTOPILOT_DATABASE_PATH: /app/data/jobs.sqlite3
+      AUTOPILOT_OUTPUT_DIR: /app/data/jobs
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - autopilot-data:/app/data
+
+volumes:
+  autopilot-data:
