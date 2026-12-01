@@ -106,35 +106,27 @@ class FFmpegRenderer:
         ]
         try:
             subprocess.run(
-                command,
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_seconds,
-                shell=False,
+                command, check=True, capture_output=True, text=True,
+                timeout=self.timeout_seconds, shell=False,
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise RenderError("FFmpeg failed or exceeded the render timeout.") from exc
         if not output_path.is_file() or output_path.stat().st_size < 10_000:
             raise RenderError("FFmpeg did not produce a valid MP4 file.")
 
+        visual_assets = []
+        if background is not None:
+            visual_assets.append({
+                "source_url": background.source_url,
+                "license": background.license_name,
+                "attribution": background.attribution,
+                "rights_confirmed": background.rights_confirmed,
+            })
         manifest = {
-            "video": output_path.name,
-            "format": "mp4",
-            "width": 1080,
-            "height": 1920,
-            "fps": 30,
-            "voice": voice.voice,
-            "captions_timing": "estimated",
-            "background": (
-                {
-                    "source_url": background.source_url,
-                    "license": background.license_name,
-                    "attribution": background.attribution,
-                }
-                if background
-                else None
-            ),
+            "video": output_path.name, "format": "mp4", "width": 1080, "height": 1920,
+            "fps": 30, "voice": voice.voice, "captions_timing": "estimated",
+            "background": visual_assets[0] if visual_assets else None,
+            "visual_assets": visual_assets,
         }
         manifest_path = output_dir / "production-manifest.json"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
