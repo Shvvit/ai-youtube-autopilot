@@ -18,6 +18,7 @@ class YouTubeAnalyticsReader:
         if not 1 <= days <= 90:
             raise ValueError("days must be between 1 and 90")
         try:
+            from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
         except ImportError as exc:
@@ -34,6 +35,8 @@ class YouTubeAnalyticsReader:
                     "https://www.googleapis.com/auth/youtube.upload",
                 ],
             )
+            if not credentials.valid and credentials.expired and credentials.refresh_token:
+                credentials.refresh(Request())
             if not credentials.valid:
                 raise PublishingError("OAuth credentials are expired or require re-authorization.")
             service = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
