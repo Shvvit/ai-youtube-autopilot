@@ -9,6 +9,7 @@ from autopilot.agents.fact_check import FactCheckAgent
 from autopilot.agents.research import ResearchAgent
 from autopilot.agents.topics import TopicIdeaAgent
 from autopilot.media.pipeline import ProductionPipeline
+from autopilot.media.visuals import VisualAssetAgent
 
 
 class NoResearchCandidates(RuntimeError):
@@ -21,11 +22,13 @@ class AutopilotOrchestrator:
     def __init__(
         self, topic_agent: TopicIdeaAgent, research_agent: ResearchAgent,
         fact_checker: FactCheckAgent, production: ProductionPipeline,
+        *, visual_agent: VisualAssetAgent | None = None,
     ) -> None:
         self.topic_agent = topic_agent
         self.research_agent = research_agent
         self.fact_checker = fact_checker
         self.production = production
+        self.visual_agent = visual_agent
 
     async def run(self, output_dir: Path, *, language: str = "Polish") -> dict:
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -56,7 +59,15 @@ class AutopilotOrchestrator:
                 "fetch_errors": list(report.fetch_errors),
             }, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        result = await self.production.produce(report, output_dir / "production", language=language)
+        scene_assets = None
+        if self.visual_agent is not None and self.production.storyboard_agent is not None:
+            storyboard = await self.production.storyboard_agent.create(
+                await self.production.script_agent.generate(report, language=language)
+            )
+            scene_assets = await self.visual_agent.select(storyboard)
+        result = await self.production.produce(
+            report, output_dir / "production", scene_assets=scene_assets, language=language
+        )
         return {
             "topic": report.topic,
             "video_path": str(result.render.video_path),
