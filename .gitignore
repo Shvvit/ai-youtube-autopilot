@@ -20,3 +20,12 @@ Thumbs.db
 .storage/
 renders/
 assets/private/
+
+# Runtime state and generated media
+data/
+*.sqlite3
+*.db
+*.mp4
+*.mp3
+*.srt
+production-manifest.json
