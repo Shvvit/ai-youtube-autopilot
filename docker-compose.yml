@@ -5,6 +5,8 @@ services:
     env_file:
       - .env
     environment:
+      AUTOPILOT_ENV: production
+      AUTOPILOT_LOG_LEVEL: INFO
       AUTOPILOT_DATABASE_PATH: /app/data/jobs.sqlite3
       AUTOPILOT_OUTPUT_DIR: /app/data/jobs
     ports:
