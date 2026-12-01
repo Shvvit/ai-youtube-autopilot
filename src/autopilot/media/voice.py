@@ -4,14 +4,14 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from autopilot.agents.scripts import ShortScript
 from autopilot.media.captions import build_captions, write_srt
 
 
 class VoiceProvider(Protocol):
-    async def synthesize(self, script: ShortScript, output_dir: Path) -> "VoiceArtifact": ...
+    async def synthesize(self, script: ShortScript, output_dir: Path) -> VoiceArtifact: ...
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class EdgeTTSProvider:
     Availability, quotas, and terms can change; it is not an SLA-backed free API.
     """
 
-    SUPPORTED_VOICES = {"pl-PL-ZofiaNeural", "pl-PL-MarekNeural"}
+    SUPPORTED_VOICES: ClassVar[set[str]] = {"pl-PL-ZofiaNeural", "pl-PL-MarekNeural"}
 
     def __init__(self, voice: str = "pl-PL-ZofiaNeural", rate: str = "+0%") -> None:
         if voice not in self.SUPPORTED_VOICES:
