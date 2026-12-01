@@ -11,6 +11,7 @@ from autopilot.agents.storyboard import Storyboard, StoryboardAgent
 from autopilot.media.quality import QualityReport, VideoQualityChecker
 from autopilot.media.render import FFmpegRenderer, RenderArtifact, VisualAsset
 from autopilot.media.voice import VoiceArtifact, VoiceProvider
+from autopilot.media.visuals import VisualAssetAgent
 
 
 @dataclass(frozen=True)
@@ -33,12 +34,14 @@ class ProductionPipeline:
         *,
         storyboard_agent: StoryboardAgent | None = None,
         quality_checker: VideoQualityChecker | None = None,
+        visual_agent: VisualAssetAgent | None = None,
     ) -> None:
         self.script_agent = script_agent
         self.voice_provider = voice_provider
         self.renderer = renderer
         self.storyboard_agent = storyboard_agent
         self.quality_checker = quality_checker
+        self.visual_agent = visual_agent
 
     async def produce(
         self,
@@ -63,6 +66,8 @@ class ProductionPipeline:
                 json.dumps(storyboard.model_dump(mode="json"), ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
+        if scene_assets is None and storyboard is not None and self.visual_agent is not None:
+            scene_assets = await self.visual_agent.select(storyboard, output_dir / "assets")
         if scene_assets is not None:
             if storyboard is None:
                 raise ValueError("Scene assets require an enabled storyboard agent.")
