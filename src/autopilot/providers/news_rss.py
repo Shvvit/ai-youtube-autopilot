@@ -6,12 +6,13 @@ that a subject is trending. Results must be opened and checked before scripting.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-import httpx
 from xml.etree import ElementTree
+
+import httpx
 
 
 GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
@@ -110,5 +111,5 @@ def _parse_date(value: str | None) -> datetime | None:
     except (TypeError, ValueError, OverflowError):
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
     return parsed.astimezone(timezone.utc)
