@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     openrouter_model: str = Field(default="openrouter/free", alias="OPENROUTER_MODEL")
     openrouter_http_referer: str | None = Field(default=None, alias="OPENROUTER_HTTP_REFERER")
     openrouter_app_title: str = Field(default="AI YouTube Autopilot", alias="OPENROUTER_APP_TITLE")
+    youtube_credentials_json: str | None = Field(default=None, alias="YOUTUBE_CREDENTIALS_JSON")
 
 
 def get_settings() -> Settings:
