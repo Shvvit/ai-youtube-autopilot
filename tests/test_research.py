@@ -45,7 +45,7 @@ class FakeProvider:
 def test_research_searches_each_topic_and_ranks_results() -> None:
     provider = FakeProvider()
     agent = ResearchAgent(provider)  # type: ignore[arg-type]
-    now = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
     results = asyncio.run(agent.research([topic("Temat A"), topic("Temat B", 9)], now=now))
 
@@ -57,4 +57,4 @@ def test_research_searches_each_topic_and_ranks_results() -> None:
 
 
 def test_no_sources_means_zero_evidence_score() -> None:
-    assert _evidence_score([], datetime.now(timezone.utc)) == 0
+    assert _evidence_score([], datetime.now(UTC)) == 0
