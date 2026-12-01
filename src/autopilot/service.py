@@ -11,7 +11,7 @@ from autopilot.orchestrator import AutopilotOrchestrator
 
 try:
     from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
-    from fastapi.responses import HTMLResponse
+    from fastapi.responses import FileResponse, HTMLResponse
     from pydantic import BaseModel, Field
 except ImportError as exc:  # pragma: no cover - optional service extra
     raise RuntimeError("Install the service extra: pip install -e '.[service]'.") from exc
@@ -83,6 +83,18 @@ def create_app(
         job = runtime.store.create(str(runtime.output_root), metadata={"language": request.language})
         background.add_task(execute_job, job.id, request.language)
         return job.__dict__
+
+    @app.get("/api/jobs/{job_id}/video")
+    async def preview_video(job_id: str, authorization: str | None = Header(default=None)):
+        runtime.authenticate(authorization)
+        job = runtime.store.get(job_id)
+        if job is None or not job.video_path:
+            raise HTTPException(status_code=404, detail="Video not found.")
+        root = runtime.output_root.resolve()
+        video = Path(job.video_path).resolve()
+        if not video.is_relative_to(root) or not video.is_file():
+            raise HTTPException(status_code=404, detail="Video not found.")
+        return FileResponse(video, media_type="video/mp4", filename="short.mp4")
 
     @app.get("/api/jobs/{job_id}")
     async def get_job(job_id: str, authorization: str | None = Header(default=None)):
@@ -202,7 +214,7 @@ const title=document.createElement("h3");title.textContent=job.topic||"New Short
 const status=document.createElement("div");status.className="status";status.textContent=job.status;
 const id=document.createElement("small");id.textContent=job.id;
 const error=document.createElement("p");error.textContent=job.error||"";
-card.append(title,status,id,error);
+card.append(title,status,id,error);\nif(job.video_path){const preview=document.createElement("button");preview.className="secondary";preview.textContent="Preview video";\npreview.onclick=async()=>{try{const response=await fetch("/api/jobs/"+encodeURIComponent(job.id)+"/video",{headers:{"Authorization":"Bearer "+document.getElementById("token").value}});if(!response.ok)throw new Error("Preview unavailable");const video=document.createElement("video");video.controls=true;video.playsInline=true;video.style.width="100%";video.style.maxWidth="360px";video.src=URL.createObjectURL(await response.blob());card.append(video)}catch(e){error.textContent=e.message}};card.append(preview)}
 const actions=document.createElement("div");actions.className="row";
 function add(label,action){const button=document.createElement("button");button.textContent=label;
 button.onclick=async()=>{try{await api("/api/jobs/"+encodeURIComponent(job.id)+"/"+action,"POST");await loadJobs()}
