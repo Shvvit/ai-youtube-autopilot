@@ -1,0 +1,159 @@
+name: Create YouTube Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: Language for the Short
+        required: true
+        default: Polish
+        type: choice
+        options:
+          - Polish
+          - English
+  schedule:
+    - cron: "0 16 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autopilot-video-production
+  cancel-in-progress: false
+
+jobs:
+  create-short:
+    # Standard GitHub-hosted runners are free for public repositories.
+    # ubuntu-24.04 provides 4 vCPU and 16 GB RAM for public repositories.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENROUTER_MODEL: openrouter/free
+      AUTOPILOT_ENV: production
+      AUTOPILOT_LOG_LEVEL: INFO
+      AUTOPILOT_UPLOADS_ENABLED: "false"
+      AUTOPILOT_REQUIRE_APPROVAL: "true"
+      AUTOPILOT_DATABASE_PATH: data/jobs.sqlite3
+      AUTOPILOT_OUTPUT_DIR: data/jobs
+      AUTOPILOT_API_TOKEN: ${{ secrets.AUTOPILOT_API_TOKEN }}
+      SHORT_LANGUAGE: ${{ inputs.language || 'Polish' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secret
+        shell: bash
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error::Add OPENROUTER_API_KEY in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Autopilot
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[service,voice]"
+
+      - name: Create temporary API token
+        shell: bash
+        run: |
+          if [ -z "$AUTOPILOT_API_TOKEN" ]; then
+            echo "AUTOPILOT_API_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run one cloud production job
+        shell: bash
+        run: |
+          mkdir -p data/jobs artifacts
+          nohup autopilot-api > /tmp/autopilot-api.log 2>&1 < /dev/null &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/health >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              cat /tmp/autopilot-api.log
+              echo "::error::Autopilot API did not become healthy."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          python - <<'PY'
+          import json
+          import os
+          import shutil
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          base = "http://127.0.0.1:8000"
+          token = os.environ["AUTOPILOT_API_TOKEN"]
+          language = os.environ.get("SHORT_LANGUAGE", "Polish")
+
+          def request(path, method="GET", body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(
+                  base + path,
+                  data=data,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=60) as response:
+                  return json.loads(response.read())
+
+          job = request("/api/jobs", "POST", {"language": language})
+          job_id = job["id"]
+          print(f"Started job {job_id}; language={language}")
+
+          deadline = time.monotonic() + 45 * 60
+          while time.monotonic() < deadline:
+              job = request(f"/api/jobs/{job_id}")
+              status = job["status"]
+              print(f"Job status: {status}")
+              if status == "awaiting_approval":
+                  video_path = Path(job.get("video_path") or "")
+                  if not video_path.is_file():
+                      raise SystemExit("Job completed without a readable video file.")
+                  destination = Path("artifacts/short.mp4")
+                  shutil.copy2(video_path, destination)
+                  job_dir = Path(os.environ["AUTOPILOT_OUTPUT_DIR"]) / job_id
+                  for name in ("topics.json", "research.json", "fact-check.json"):
+                      source = job_dir / name
+                      if source.is_file():
+                          shutil.copy2(source, Path("artifacts") / name)
+                  (Path("artifacts") / "job.json").write_text(
+                      json.dumps(job, ensure_ascii=False, indent=2),
+                      encoding="utf-8",
+                  )
+                  print(f"Draft ready: {destination}")
+                  break
+              if status in {"failed", "paused", "cancelled", "rejected"}:
+                  raise SystemExit(f"Production job ended with status={status}: {job.get('error')}")
+              time.sleep(20)
+          else:
+              raise SystemExit("Production job exceeded the 45-minute timeout.")
+          PY
+
+      - name: Upload generated draft and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-short-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
