@@ -164,8 +164,9 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Job not found.")
             if job.status != "approved":
                 raise HTTPException(status_code=409, detail="Approve this job before publishing.")
-            result = publisher.publish(
-                Path(job.video_path or ""), title=job.topic or "YouTube Short",
+            result = await asyncio.to_thread(
+                publisher.publish, Path(job.video_path or ""),
+                title=job.topic or "YouTube Short",
                 description=f"Sources and production manifest are stored with job {job.id}.",
                 approved=bool(job.approved_at), privacy_status="private",
             )
