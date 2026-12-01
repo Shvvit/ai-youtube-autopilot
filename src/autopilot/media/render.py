@@ -34,7 +34,7 @@ class RenderArtifact:
 
 
 class FFmpegRenderer:
-    """Create a vertical MP4 with burned-in captions and optional cleared background image."""
+    """Create vertical MP4s with captions, a still background, or a scene sequence."""
 
     def __init__(self, ffmpeg_path: str = "ffmpeg", timeout_seconds: int = 240) -> None:
         if timeout_seconds < 1:
@@ -69,9 +69,20 @@ class FFmpegRenderer:
         output_dir: Path,
         *,
         background: VisualAsset | None = None,
+        scene_assets: list[VisualAsset | None] | None = None,
+        duration_seconds: int = 45,
         title: str = "AI YouTube Autopilot",
     ) -> RenderArtifact:
+        if background is not None and scene_assets is not None:
+            raise RenderError("Use either one background or a scene sequence, not both.")
+        if not 25 <= duration_seconds <= 65:
+            raise RenderError("Render duration must be between 25 and 65 seconds.")
         self._validate_asset(background)
+        if scene_assets is not None:
+            if not 2 <= len(scene_assets) <= 8:
+                raise RenderError("A scene sequence must contain between 2 and 8 scenes.")
+            for asset in scene_assets:
+                self._validate_asset(asset)
         if not voice.audio_path.is_file() or not voice.captions_path.is_file():
             raise RenderError("Voice artifact is incomplete.")
         if voice.audio_path.stat().st_size < 1024:
@@ -82,26 +93,62 @@ class FFmpegRenderer:
         output_dir.mkdir(parents=True, exist_ok=True)
         output_path = output_dir / "short.mp4"
         subtitle_filter = f"subtitles='{self._filter_path(voice.captions_path)}'"
-        if background is None:
-            command = [
-                self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
-                "-f", "lavfi", "-i", "color=c=0x101820:s=1080x1920:r=30",
-                "-i", str(voice.audio_path),
-                "-vf", subtitle_filter,
-            ]
+        visual_assets = [asset for asset in (scene_assets or [background]) if asset is not None]
+
+        if scene_assets is None:
+            if background is None:
+                command = [
+                    self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=0x101820:s=1080x1920:r=30",
+                    "-i", str(voice.audio_path), "-vf", subtitle_filter,
+                ]
+            else:
+                command = [
+                    self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+                    "-loop", "1", "-framerate", "30", "-i", str(background.path),
+                    "-i", str(voice.audio_path), "-vf",
+                    ("scale=1080:1920:force_original_aspect_ratio=increase,"
+                     f"crop=1080:1920,{subtitle_filter}"),
+                ]
+            command += ["-map", "0:v:0", "-map", "1:a:0"]
         else:
-            command = [
-                self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
-                "-loop", "1", "-framerate", "30", "-i", str(background.path),
-                "-i", str(voice.audio_path),
-                "-vf",
-                ("scale=1080:1920:force_original_aspect_ratio=increase,"
-                f"crop=1080:1920,{subtitle_filter}"),
+            scene_duration = duration_seconds / len(scene_assets)
+            command = [self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y"]
+            filters = []
+            video_labels = []
+            for index, asset in enumerate(scene_assets):
+                if asset is None:
+                    command += [
+                        "-f", "lavfi", "-t", f"{scene_duration:.3f}", "-i",
+                        "color=c=0x101820:s=1080x1920:r=30",
+                    ]
+                else:
+                    command += [
+                        "-loop", "1", "-framerate", "30", "-t",
+                        f"{scene_duration:.3f}", "-i", str(asset.path),
+                    ]
+                label = f"scene{index}"
+                filters.append(
+                    f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                    f"crop=1080:1920,fps=30,setsar=1,trim=duration={scene_duration:.3f},"
+                    f"setpts=PTS-STARTPTS[{label}]"
+                )
+                video_labels.append(f"[{label}]")
+            audio_index = len(scene_assets)
+            command += ["-i", str(voice.audio_path)]
+            filters.append(
+                "".join(video_labels) + f"concat=n={len(scene_assets)}:v=1:a=0[vbase]"
+            )
+            filters.append(f"[vbase]{subtitle_filter}[vout]")
+            command += [
+                "-filter_complex", ";".join(filters), "-map", "[vout]",
+                "-map", f"{audio_index}:a:0",
             ]
+
         command += [
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast",
-            "-tune", "stillimage", "-r", "30", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
+            "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
+            "-r", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-t", str(duration_seconds), "-shortest", "-movflags", "+faststart",
             "-metadata", f"title={title[:100]}", str(output_path),
         ]
         try:
@@ -114,19 +161,16 @@ class FFmpegRenderer:
         if not output_path.is_file() or output_path.stat().st_size < 10_000:
             raise RenderError("FFmpeg did not produce a valid MP4 file.")
 
-        visual_assets = []
-        if background is not None:
-            visual_assets.append({
-                "source_url": background.source_url,
-                "license": background.license_name,
-                "attribution": background.attribution,
-                "rights_confirmed": background.rights_confirmed,
-            })
+        manifest_assets = [{
+            "source_url": asset.source_url, "license": asset.license_name,
+            "attribution": asset.attribution, "rights_confirmed": asset.rights_confirmed,
+        } for asset in visual_assets]
         manifest = {
             "video": output_path.name, "format": "mp4", "width": 1080, "height": 1920,
             "fps": 30, "voice": voice.voice, "captions_timing": "estimated",
-            "background": visual_assets[0] if visual_assets else None,
-            "visual_assets": visual_assets,
+            "background": manifest_assets[0] if len(manifest_assets) == 1 else None,
+            "visual_assets": manifest_assets,
+            "scene_count": len(scene_assets) if scene_assets is not None else 1,
         }
         manifest_path = output_dir / "production-manifest.json"
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
