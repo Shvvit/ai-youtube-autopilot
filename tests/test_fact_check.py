@@ -1,4 +1,5 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -16,15 +17,32 @@ TEXT = "The research team published a report in 2026. " * 8
 class FakeLLM:
     async def chat(self, prompt: str, *, system: str | None = None):
         return SimpleNamespace(
-            content=(
-                '{"assessments":[{"claim":"The team published a report in 2026.",'
-                '"status":"supported","confidence":0.95,"explanation":"The page states this.",'
-                '"citations":[{"source_url":"https://one.example/story","source_title":"One",'
-                f'"quote":"{TEXT.strip()}"}},'
-                '{"source_url":"https://two.example/story","source_title":"Two",'
-                f'"quote":"{TEXT.strip()}"}},'
-                '{"source_url":"https://fake.example/story","source_title":"Fake",'
-                '"quote":"Fabricated supporting quote not present."}]}]}'
+            content=json.dumps(
+                {
+                    "assessments": [
+                        {
+                            "claim": "The team published a report in 2026.",
+                            "status": "supported",
+                            "confidence": 0.95,
+                            "explanation": "The page states this.",
+                            "citations": [
+                                {
+                                    "source_url": f"https://{host}.example/story",
+                                    "source_title": host.title(),
+                                    "quote": TEXT.strip(),
+                                }
+                                for host in ("one", "two")
+                            ]
+                            + [
+                                {
+                                    "source_url": "https://fake.example/story",
+                                    "source_title": "Fake",
+                                    "quote": "Fabricated supporting quote not present.",
+                                }
+                            ],
+                        }
+                    ]
+                }
             ),
             model="test-model",
         )
@@ -75,11 +93,24 @@ def test_one_source_never_becomes_supported() -> None:
     class SingleSourceLLM:
         async def chat(self, prompt: str, *, system: str | None = None):
             return SimpleNamespace(
-                content=(
-                    '{"assessments":[{"claim":"The team published a report in 2026.",'
-                    '"status":"supported","confidence":0.9,"explanation":"It says so.",'
-                    '"citations":[{"source_url":"https://one.example/story","source_title":"One",'
-                    f'"quote":"{TEXT.strip()}"}]}}]}}'
+                content=json.dumps(
+                    {
+                        "assessments": [
+                            {
+                                "claim": "The team published a report in 2026.",
+                                "status": "supported",
+                                "confidence": 0.9,
+                                "explanation": "It says so.",
+                                "citations": [
+                                    {
+                                        "source_url": "https://one.example/story",
+                                        "source_title": "One",
+                                        "quote": TEXT.strip(),
+                                    }
+                                ],
+                            }
+                        ]
+                    }
                 ),
                 model="test-model",
             )
@@ -97,3 +128,4 @@ def test_one_source_never_becomes_supported() -> None:
     )
     report = asyncio.run(FactCheckAgent(SingleSourceLLM(), fetcher).check(topic))
     assert report.assessments[0].status == "insufficient_evidence"
+    assert len(report.assessments[0].citations) == 1
