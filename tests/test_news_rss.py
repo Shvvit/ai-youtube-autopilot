@@ -1,7 +1,6 @@
 import asyncio
 
 import httpx
-
 from autopilot.providers.news_rss import GoogleNewsRSSProvider
 
 
@@ -11,7 +10,7 @@ RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
 <source url="https://example.com">Example News</source>
 <description>Opis artykułu</description></item>
-</channel></rss>""".encode("utf-8")
+</channel></rss>""".encode()
 
 
 def test_google_news_rss_parses_article_fields() -> None:
