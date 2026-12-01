@@ -22,8 +22,8 @@ def _storyboard(claim):
          "visual_direction": "Zbliżenie na eksperyment w laboratorium",
          "claim_refs": [claim]}
         for i, excerpt in enumerate([
-            "Pierwsza ważna informacja.", "Druga ważna informacja.",
-            "Trzecia ważna informacja."
+            "Zaczynamy od ważnego pytania.", "Pierwsza ważna informacja. Druga ważna informacja.",
+            "Trzecia ważna informacja. I to jest najważniejszy wniosek."
         ], 1)
     ]}
 
@@ -31,7 +31,9 @@ def _storyboard(claim):
 def _script():
     return SimpleNamespace(
         title="Testowy materiał", estimated_seconds=30,
+        hook="Zaczynamy od ważnego pytania.",
         narration="Pierwsza ważna informacja. Druga ważna informacja. Trzecia ważna informacja.",
+        closing="I to jest najważniejszy wniosek.",
         citations=[SimpleNamespace(claim="Potwierdzony fakt naukowy.")],
     )
 
