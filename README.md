@@ -15,7 +15,7 @@ A cloud-first system for researching, producing, reviewing, and publishing origi
 - Read-only YouTube Analytics API endpoint for channel performance review.
 - GitHub Actions CI for tests and lint.
 
-See [the roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [deployment guide](docs/DEPLOYMENT.md), [visual asset policy](docs/VISUAL_ASSETS.md), and [configuration](docs/CONFIGURATION.md).
+See [the roadmap](docs/ROADMAP.md), [post-MVP hardening checklist](docs/POST_MVP_CHECKLIST.md), [architecture](docs/ARCHITECTURE.md), [deployment guide](docs/DEPLOYMENT.md), [visual asset policy](docs/VISUAL_ASSETS.md), and [configuration](docs/CONFIGURATION.md).
 
 ## Quick start — development
 
