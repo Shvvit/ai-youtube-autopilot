@@ -57,7 +57,6 @@ class StoryboardAgent:
         total = sum(scene.duration_seconds for scene in scenes)
         if abs(total - script.estimated_seconds) > max(5, script.estimated_seconds * 0.2):
             raise ValueError("Storyboard scene durations differ too much from the script duration.")
-        combined = " ".join(scene.narration.casefold() for scene in scenes)
         source = script.narration.casefold()
         if any(scene.claim_refs and not set(scene.claim_refs).issubset(allowed) for scene in scenes):
             raise ValueError("Storyboard references a claim outside the verified script.")
