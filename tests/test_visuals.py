@@ -1,7 +1,5 @@
 from types import SimpleNamespace
 
-import pytest
-
 from autopilot.media.visuals import VisualAssetAgent
 from autopilot.agents.storyboard import Storyboard, StoryboardScene
 from autopilot.media.render import VisualAsset
