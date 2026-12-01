@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from autopilot.agents.topics import RankedTopic
 from autopilot.providers.news_rss import GoogleNewsRSSProvider, NewsArticle
@@ -48,7 +48,7 @@ class ResearchAgent:
     ) -> list[ResearchedTopic]:
         if not topics:
             return []
-        reference_time = now or datetime.now(timezone.utc)
+        reference_time = now or datetime.now(UTC)
         if reference_time.tzinfo is None:
             raise ValueError("now must be timezone-aware")
         semaphore = asyncio.Semaphore(self.concurrency)
