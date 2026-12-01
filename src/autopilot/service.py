@@ -91,6 +91,21 @@ def create_app(runtime: ServiceRuntime, publisher: Any | None = None) -> FastAPI
             raise HTTPException(status_code=404, detail="Job not found.")
         return job.__dict__
 
+    @app.post("/api/jobs/{job_id}/retry", status_code=202)
+    async def retry_job(
+        job_id: str, background: BackgroundTasks,
+        authorization: str | None = Header(default=None),
+    ):
+        runtime.authenticate(authorization)
+        try:
+            job = runtime.store.transition(job_id, "queued", error=None)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Job not found.") from exc
+        except JobTransitionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        background.add_task(execute_job, job.id, "Polish")
+        return job.__dict__
+
     @app.post("/api/jobs/{job_id}/approve")
     async def approve_job(job_id: str, authorization: str | None = Header(default=None)):
         runtime.authenticate(authorization)
