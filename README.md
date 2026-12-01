@@ -37,6 +37,12 @@ Run the API on the remote worker:
 autopilot-api
 ```
 
+Or use the included Docker deployment template after copying `.env.example` to `.env` and setting the required secrets:
+
+```bash
+docker compose up --build -d
+```
+
 Open `http://localhost:8000` from the worker or, in a real deployment, the HTTPS URL behind a reverse proxy. The browser only controls jobs; it does not run models or render videos.
 
 ## YouTube publishing
