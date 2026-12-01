@@ -16,13 +16,38 @@ class FakeOrchestrator:
                 "manifest_path": "", "quality_passed": True, "script_title": "Test"}
 
 
+class FakeAnalytics:
+    def fetch_daily(self, *, days: int):
+        return [{"day": "2026-01-01", "views": 10}]
+
+
 def test_control_api_auth_and_job_creation(tmp_path: Path):
+    token = "x" * 32
     runtime = ServiceRuntime(SQLiteJobStore(tmp_path / "jobs.sqlite3"),
-                              FakeOrchestrator(), tmp_path / "outputs", "x" * 32)
-    client = TestClient(create_app(runtime))
+                              FakeOrchestrator(), tmp_path / "outputs", token)
+    client = TestClient(create_app(runtime, analytics_reader=FakeAnalytics()))
     assert client.get("/api/jobs").status_code == 401
-    response = client.post("/api/jobs", headers={"Authorization": "Bearer " + "x" * 32},
+    response = client.post("/api/jobs", headers={"Authorization": "Bearer " + token},
                            json={"language": "Polish"})
     assert response.status_code == 202
-    assert response.json()["status"] == "queued"
+    job_id = response.json()["id"]
+    job = client.get("/api/jobs/" + job_id, headers={"Authorization": "Bearer " + token})
+    assert job.status_code == 200
+    assert job.json()["status"] == "awaiting_approval"
+    assert client.post("/api/jobs/" + job_id + "/approve",
+                       headers={"Authorization": "Bearer " + token}).json()["status"] == "approved"
+    assert client.get("/api/analytics", headers={"Authorization": "Bearer " + token}).json()
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_api_rejects_approval_before_job_is_ready(tmp_path: Path):
+    token = "y" * 32
+    store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    runtime = ServiceRuntime(store, FakeOrchestrator(), tmp_path / "outputs", token)
+    client = TestClient(create_app(runtime))
+    job = store.create(str(tmp_path / "output"))
+    response = client.post(
+        "/api/jobs/" + job.id + "/approve",
+        headers={"Authorization": "Bearer " + token},
+    )
+    assert response.status_code == 409
