@@ -65,7 +65,7 @@ class EdgeTTSProvider:
                 raise VoiceGenerationError("Speech service returned an empty or invalid audio file.")
             captions = build_captions(narration, float(script.estimated_seconds))
             write_srt(captions, captions_path)
-        except (OSError, asyncio.TimeoutError, Exception) as exc:
+        except Exception as exc:
             if isinstance(exc, VoiceGenerationError):
                 raise
             raise VoiceGenerationError("Speech synthesis failed or timed out.") from exc
