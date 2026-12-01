@@ -105,20 +105,23 @@ class WikimediaCommonsProvider:
                 httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client,
                 client.stream("GET", candidate.image_url) as response,
             ):
-                    response.raise_for_status()
-                    if "image/" not in response.headers.get("content-type", "").lower():
-                        raise AssetDiscoveryError("Wikimedia URL did not return an image.")
-                    length = int(response.headers.get("content-length", "0") or 0)
-                    if length > self.max_bytes:
-                        raise AssetDiscoveryError("Image exceeds the configured download limit.")
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    total = 0
-                    with destination.open("wb") as output:
-                        async for chunk in response.aiter_bytes():
-                            total += len(chunk)
-                            if total > self.max_bytes:
-                                raise AssetDiscoveryError("Image exceeds the configured download limit.")
-                            output.write(chunk)
+                response.raise_for_status()
+                if "image/" not in response.headers.get("content-type", "").lower():
+                    raise AssetDiscoveryError("Wikimedia URL did not return an image.")
+                length = int(response.headers.get("content-length", "0") or 0)
+                if length > self.max_bytes:
+                    raise AssetDiscoveryError("Image exceeds the configured download limit.")
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                total = 0
+                with destination.open("wb") as output:
+                    async for chunk in response.aiter_bytes():
+                        total += len(chunk)
+                        if total > self.max_bytes:
+                            raise AssetDiscoveryError("Image exceeds the configured download limit.")
+                        output.write(chunk)
+        except AssetDiscoveryError:
+            destination.unlink(missing_ok=True)
+            raise
         except (httpx.HTTPError, OSError, ValueError) as exc:
             destination.unlink(missing_ok=True)
             raise AssetDiscoveryError("Wikimedia image download failed.") from exc
