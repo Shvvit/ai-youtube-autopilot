@@ -35,9 +35,11 @@ class AutopilotOrchestrator:
                         for item in topics], ensure_ascii=False, indent=2), encoding="utf-8"
         )
         researched = await self.research_agent.research(topics)
-        if not researched or not researched[0].articles:
+        if not researched:
+            raise NoResearchCandidates("Research returned no candidates; job paused.")
+        selected = next((item for item in researched if item.articles), None)
+        if selected is None:
             raise NoResearchCandidates("No candidate had retrievable news articles; job paused.")
-        selected = researched[0]
         (output_dir / "research.json").write_text(
             json.dumps({
                 "selected_topic": selected.candidate.idea.model_dump(mode="json"),
