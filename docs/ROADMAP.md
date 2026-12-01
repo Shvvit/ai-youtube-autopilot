@@ -28,7 +28,7 @@ Status legend: [ ] planned, [x] implemented in the repository (tests/production 
 - [x] Storyboard agent creates 3–8 ordered scenes tied to exact narration excerpts and verified claims.
 - [x] Wikimedia Commons visual discovery with license filtering and mandatory human rights review before download.
 - [x] FFprobe gate for audio/video streams, vertical resolution, duration, and manifest rights metadata.
-- [ ] Multi-scene FFmpeg rendering wired to storyboard scenes and selected assets.
+- [x] Multi-scene FFmpeg renderer with 2–8 ordered visual inputs, caption overlay, and per-asset rights manifest.
 - [ ] Word-level caption alignment and perceptual audio/video quality checks.
 
 ## Phase 3 — dashboard and cloud state
