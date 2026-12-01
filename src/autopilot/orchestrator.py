@@ -57,6 +57,8 @@ class AutopilotOrchestrator:
             }, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         result = await self.production.produce(report, output_dir / "production", language=language)
+        if result.quality is None or not result.quality.passed:
+            raise RuntimeError("Technical quality gate did not pass; draft cannot enter approval queue.")
         return {
             "topic": report.topic,
             "video_path": str(result.render.video_path),
