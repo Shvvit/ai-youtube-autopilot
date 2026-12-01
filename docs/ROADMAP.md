@@ -1,6 +1,8 @@
 # Roadmap
 
-**MVP implementation: 100% of the defined single-worker, supervised MVP code path is implemented.** This is code completeness, not a claim that the service is deployed, production-hardened, or available on unlimited free hosting.\n\nStatus legend: [x] implemented in the repository; [ ] advanced improvements or deployment validation remain.
+**MVP implementation: 100% of the defined single-worker, supervised MVP code path is implemented.** This is code completeness, not a claim that the service is deployed, production-hardened, or available on unlimited free hosting.
+
+Status legend: [x] implemented in the repository; [ ] advanced improvements or deployment validation remain.
 
 ## Phase 0 — foundation
 - [x] Public repository scaffold, MIT license, configuration and CI.
@@ -29,7 +31,9 @@
 ## Phase 3 — control plane and worker
 - [x] FastAPI dashboard and authenticated job API.
 - [x] SQLite persistent job state, status transitions, approval/rejection and retry.
-- [x] Environment-driven remote worker assembly and command-line entrypoint.\n- [x] Docker image and Compose deployment template.\n- [x] Authenticated in-browser draft video preview.
+- [x] Environment-driven remote worker assembly and command-line entrypoint.
+- [x] Docker image and Compose deployment template.
+- [x] Authenticated in-browser draft video preview.
 - [x] Deployment guide for HTTPS, persistent disk, secrets and remote FFmpeg.
 - [ ] Actual cloud deployment, TLS/domain setup, backups, monitoring and restore test.
 - [ ] Multi-worker queue/locking and external object storage (SQLite currently assumes one worker volume).
