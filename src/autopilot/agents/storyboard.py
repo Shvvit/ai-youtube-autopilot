@@ -40,7 +40,7 @@ class StoryboardAgent:
             "with title and scenes; each scene has scene_number, narration, duration_seconds, "
             "visual_query, visual_direction, claim_refs."
         )
-        full_narration = " ".join((script.hook, script.narration, script.closing))
+        full_narration = f"{script.hook} {script.narration} {script.closing}"
         prompt = (
             f"Estimated duration: {script.estimated_seconds} seconds\n"
             f"Title: {script.title}\nFull narration: {full_narration}\n"
