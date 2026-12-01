@@ -3,13 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import hmac
-import os
 from pathlib import Path
 from typing import Any
 
 from autopilot.jobs import JobTransitionError, SQLiteJobStore
 from autopilot.orchestrator import AutopilotOrchestrator
-from autopilot.config import Settings
 
 try:
     from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
@@ -60,7 +58,7 @@ def create_app(
                 job_id, "awaiting_approval", topic=result["topic"],
                 video_path=result["video_path"], metadata=result,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             runtime.store.transition(job_id, "failed", error=f"{type(exc).__name__}: {exc}")
 
     @app.get("/", response_class=HTMLResponse)
