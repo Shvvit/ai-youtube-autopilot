@@ -26,7 +26,15 @@ class WikimediaCommonsProvider:
     """Search Commons for reusable images; never treat discovery as rights approval."""
 
     API_URL = "https://commons.wikimedia.org/w/api.php"
-    ALLOWED_LICENSE_PREFIXES = ("CC0", "CC BY", "CC BY-SA", "Public domain")
+    ALLOWED_LICENSE_PREFIXES = ("CC0", "Public domain")
+
+    @classmethod
+    def _allowed_license(cls, value: str) -> bool:
+        import re
+
+        return value.startswith(cls.ALLOWED_LICENSE_PREFIXES) or bool(
+            re.fullmatch(r"CC BY(?:-SA)? (?:2\\.0|3\\.0|4\\.0)", value)
+        )
 
     def __init__(self, timeout_seconds: float = 15, max_bytes: int = 20_000_000) -> None:
         if timeout_seconds <= 0 or max_bytes < 1024:
@@ -56,7 +64,7 @@ class WikimediaCommonsProvider:
             info = (page.get("imageinfo") or [{}])[0]
             metadata = info.get("extmetadata", {})
             license_name = self._metadata_value(metadata.get("LicenseShortName"))
-            if not any(license_name.startswith(prefix) for prefix in self.ALLOWED_LICENSE_PREFIXES):
+            if not self._allowed_license(license_name):
                 continue
             image_url = info.get("url", "")
             parsed = urlsplit(image_url)
@@ -77,6 +85,7 @@ class WikimediaCommonsProvider:
                 page_url=page_url,
                 license_name=license_name,
                 attribution=attribution,
+                requires_human_review=not license_name.startswith(("CC0", "Public domain")),
             ))
         return candidates
 
@@ -99,7 +108,7 @@ class WikimediaCommonsProvider:
         parsed = urlsplit(candidate.image_url)
         if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
             raise AssetDiscoveryError("Image URL is outside the approved Wikimedia host.")
-        if not any(candidate.license_name.startswith(p) for p in self.ALLOWED_LICENSE_PREFIXES):
+        if not self._allowed_license(candidate.license_name):
             raise AssetDiscoveryError("Image license is not on the reusable-license allowlist.")
         suffix = Path(parsed.path).suffix.lower()
         if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
