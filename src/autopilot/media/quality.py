@@ -25,7 +25,7 @@ class QualityReport:
 
 
 class VideoQualityChecker:
-    """Validate container streams and vertical-video properties with ffprobe."""
+    """Validate video streams, vertical format, captions, and optional asset rights manifest."""
 
     def __init__(self, ffprobe_path: str = "ffprobe", timeout_seconds: int = 30) -> None:
         if timeout_seconds < 1:
@@ -38,6 +38,7 @@ class VideoQualityChecker:
         video_path: Path,
         *,
         captions_path: Path | None = None,
+        manifest_path: Path | None = None,
         expected_min_seconds: float = 25,
         expected_max_seconds: float = 65,
     ) -> QualityReport:
@@ -47,6 +48,16 @@ class VideoQualityChecker:
             not captions_path.is_file() or not captions_path.read_text(encoding="utf-8").strip()
         ):
             raise QualityCheckError("Caption file is missing or empty.")
+        checks = ["MP4 file present"]
+        if manifest_path is not None:
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise QualityCheckError("Production manifest is missing or invalid.") from exc
+            for asset in manifest.get("visual_assets", []):
+                if not asset.get("rights_confirmed") or not asset.get("license") or not asset.get("attribution"):
+                    raise QualityCheckError("A visual asset is missing confirmed rights metadata.")
+            checks.append("visual asset rights metadata valid")
         if shutil.which(self.ffprobe_path) is None and not Path(self.ffprobe_path).is_file():
             raise QualityCheckError("ffprobe is not installed on this worker.")
         command = [
@@ -72,7 +83,6 @@ class VideoQualityChecker:
         rate = video.get("r_frame_rate", "0/1").split("/")
         fps = float(rate[0]) / float(rate[1]) if len(rate) == 2 and float(rate[1]) else 0.0
         duration = float(payload.get("format", {}).get("duration", 0))
-        checks = []
         if width != 1080 or height != 1920:
             raise QualityCheckError("Video must be 1080x1920 vertical.")
         checks.append("1080x1920 vertical resolution")
