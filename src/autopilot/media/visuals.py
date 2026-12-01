@@ -17,8 +17,11 @@ class VisualAssetAgent:
         self.provider = provider
         self.asset_dir = asset_dir
 
-    async def select(self, storyboard: Storyboard) -> list[VisualAsset | None]:
-        self.asset_dir.mkdir(parents=True, exist_ok=True)
+    async def select(
+        self, storyboard: Storyboard, asset_dir: Path | None = None
+    ) -> list[VisualAsset | None]:
+        destination_dir = asset_dir or self.asset_dir
+        destination_dir.mkdir(parents=True, exist_ok=True)
         selected: list[VisualAsset | None] = []
         for scene in storyboard.scenes:
             try:
@@ -32,7 +35,7 @@ class VisualAssetAgent:
                 if not (license_name.startswith("cc0") or license_name.startswith("public domain")):
                     continue
                 suffix = Path(candidate.image_url.split("?", 1)[0]).suffix.lower()
-                destination = self.asset_dir / f"scene-{scene.scene_number}-{index}{suffix}"
+                destination = destination_dir / f"scene-{scene.scene_number}-{index}{suffix}"
                 try:
                     path = await self.provider.download(
                         candidate, destination, rights_confirmed=True
