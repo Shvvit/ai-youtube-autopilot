@@ -112,4 +112,4 @@ def _parse_date(value: str | None) -> datetime | None:
         return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
