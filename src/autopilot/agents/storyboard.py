@@ -38,7 +38,11 @@ class StoryboardAgent:
         self.max_attempts = max_attempts
 
     async def create(self, script: ShortScript) -> Storyboard:
-        allowed = {self._claim_key(citation.claim): citation.claim for citation in script.citations}
+        verified_claims = list(dict.fromkeys(citation.claim for citation in script.citations))
+        allowed = {self._claim_key(claim): claim for claim in verified_claims}
+        claim_ids = {
+            f"C{index}": claim for index, claim in enumerate(verified_claims, start=1)
+        }
         system = (
             "You are a visual storyboard planner for a vertical YouTube Short. "
             "Split the supplied narration into 3–8 sequential scenes. Preserve the wording "
@@ -50,15 +54,16 @@ class StoryboardAgent:
             '{"title":"...","scenes":[{"scene_number":1,"narration":"exact excerpt",'
             '"duration_seconds":10,"visual_query":"...","visual_direction":"...",'
             '"claim_refs":["EXACT verified claim"]}]}. Use 3–8 scenes, sequential numbers, '
-            "and durations totalling approximately the requested length. Copy every claim_refs "
-            "value character-for-character from the Verified claims list; do not summarize, "
-            "paraphrase, translate, or invent claim references."
+            "and durations totalling approximately the requested length. For claim_refs, "
+            "use only the short reference IDs (such as C1) shown beside the verified claims. "
+            "Never write the claim text, paraphrase it, or invent an ID."
         )
         full_narration = f"{script.hook} {script.narration} {script.closing}"
         base_prompt = (
             f"Estimated duration: {script.estimated_seconds} seconds\n"
             f"Title: {script.title}\nFull narration: {full_narration}\n"
-            f"Verified claims: {json.dumps(sorted(allowed.values()), ensure_ascii=False)}"
+            f"Verified claims (use these IDs in claim_refs): "
+            f"{json.dumps([{'id': key, 'claim': value} for key, value in claim_ids.items()], ensure_ascii=False)}"
         )
 
         last_error = "Unknown storyboard validation error."
@@ -69,7 +74,8 @@ class StoryboardAgent:
                     "\n\nYour previous response was invalid: "
                     f"{last_error}. Return a complete corrected JSON object. "
                     "Keep all narration as exact excerpts. Copy claim_refs character-for-character from "
-                    "the Verified claims list; do not paraphrase, shorten, or invent them."
+                    "the Verified claims list (for example C1). Do not write claim text or "
+                    "invent reference IDs."
                 )
             result = await self.client.chat(prompt, system=system)
             try:
@@ -89,7 +95,9 @@ class StoryboardAgent:
                 for scene in scenes:
                     canonical_refs: list[str] = []
                     for claim_ref in scene.claim_refs:
-                        canonical = allowed.get(self._claim_key(claim_ref))
+                        canonical = claim_ids.get(claim_ref) or allowed.get(
+                            self._claim_key(claim_ref)
+                        )
                         if canonical is None:
                             raise ValueError(
                                 "Storyboard references a claim outside the verified script."
