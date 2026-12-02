@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -59,7 +58,7 @@ class OpenRouterClient:
             raise OpenRouterError(
                 "Paid OpenRouter models are blocked; select openrouter/free or a model ending in :free."
             )
-        configured = os.getenv("OPENROUTER_FALLBACK_MODELS", "")
+        configured = self.settings.openrouter_fallback_models or ""
         fallbacks = (
             tuple(item.strip() for item in configured.split(",") if item.strip())
             if configured.strip()
