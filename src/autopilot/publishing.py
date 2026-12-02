@@ -51,7 +51,7 @@ class YouTubePublisher:
             raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             credentials = Credentials.from_authorized_user_info(
-                __import__("json").loads(self.settings.youtube_credentials_json),
+                __import__("json").loads(self.settings.youtube_credentials_json.get_secret_value()),
                 scopes=["https://www.googleapis.com/auth/youtube.upload"],
             )
             if not credentials.valid and credentials.expired and credentials.refresh_token:
