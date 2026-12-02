@@ -59,14 +59,14 @@ class StoryboardAgent:
             "Never write the claim text, paraphrase it, or invent an ID."
         )
         full_narration = f"{script.hook} {script.narration} {script.closing}"
+        claim_payload = json.dumps(
+            [{"id": key, "claim": value} for key, value in claim_ids.items()],
+            ensure_ascii=False,
+        )
         base_prompt = (
             f"Estimated duration: {script.estimated_seconds} seconds\n"
             f"Title: {script.title}\nFull narration: {full_narration}\n"
-            f"Verified claims (use these IDs in claim_refs): "
-            f"{json.dumps(
-                [{'id': key, 'claim': value} for key, value in claim_ids.items()],
-                ensure_ascii=False,
-            )}"
+            f"Verified claims (use these IDs in claim_refs): {claim_payload}"
         )
 
         last_error = "Unknown storyboard validation error."
