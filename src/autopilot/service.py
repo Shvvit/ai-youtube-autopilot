@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from autopilot.jobs import JobTransitionError, SQLiteJobStore
 from autopilot.orchestrator import AutopilotOrchestrator
+from autopilot.publishing import PublishingDisabled
 
 try:
     from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
@@ -197,6 +198,8 @@ def create_app(
             return updated.__dict__
         except HTTPException:
             raise
+        except PublishingDisabled as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -242,7 +245,7 @@ function add(label,action){const button=document.createElement("button");button.
 button.onclick=async()=>{try{await api("/api/jobs/"+encodeURIComponent(job.id)+"/"+action,"POST");await loadJobs()}
 catch(e){error.textContent=e.message}};actions.append(button)}
 if(job.status==="awaiting_approval"){add("Approve","approve");add("Reject","reject")}
-if(job.status==="approved")add("Publish private","publish");
+if(job.status==="approved"){add("Publish private","publish");add("Revoke approval","reject")}
 if(job.status==="failed"||job.status==="paused")add("Retry","retry");
 card.append(actions);root.append(card)}}
 catch(e){root.textContent=e.message}}
