@@ -101,14 +101,14 @@ class SQLiteJobStore:
         return job
 
     def get(self, job_id: str) -> Job | None:
-        with self._lock, self._connect() as connection:
+        with self._lock, self._connection() as connection:
             row = connection.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
         return self._from_row(row) if row else None
 
     def list(self, limit: int = 50) -> list[Job]:
         if not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
-        with self._lock, self._connect() as connection:
+        with self._lock, self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
             ).fetchall()
@@ -120,7 +120,7 @@ class SQLiteJobStore:
         metadata: dict | None = None,
     ) -> Job:
         now = datetime.now(UTC).isoformat()
-        with self._lock, self._connect() as connection:
+        with self._lock, self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
             if row is None:
