@@ -108,7 +108,10 @@ class GoogleNewsRSSProvider:
                         last_error = exc
                         status = exc.response.status_code
                         if status != 429 and status < 500:
-                            break
+                            raise NewsSearchError(
+                                f"News RSS provider {urlparse(feed_url).netloc} "
+                                f"rejected the request with HTTP {status}"
+                            ) from exc
                     except (httpx.RequestError, ElementTree.ParseError) as exc:
                         last_error = exc
                     if attempt < self.max_attempts and self.retry_delay_seconds:
