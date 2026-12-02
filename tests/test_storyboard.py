@@ -65,7 +65,7 @@ def test_storyboard_retries_invalid_markdown_wrapped_response():
 
     client = RetryClient()
     result = asyncio.run(StoryboardAgent(client).create(_script()))
-    assert len(result.scenes) == 3
+    assert len(result.scenes) == 4
     assert client.calls == 2
 
 def test_storyboard_allows_non_factual_scene_without_claim_refs():
