@@ -36,6 +36,12 @@ def test_control_api_auth_and_job_creation(tmp_path: Path):
     job = client.get("/api/jobs/" + job_id, headers={"Authorization": "Bearer " + token})
     assert job.status_code == 200
     assert job.json()["status"] == "awaiting_approval"
+    duplicate = client.post(
+        "/api/jobs",
+        headers={"Authorization": "Bearer " + token},
+        json={"language": "Polish"},
+    )
+    assert duplicate.status_code == 409
     preview = client.get("/api/jobs/" + job_id + "/video", headers={"Authorization": "Bearer " + token})
     assert preview.status_code == 200 and preview.content == b"test mp4 bytes"
     assert client.post("/api/jobs/" + job_id + "/approve",
@@ -48,6 +54,10 @@ def test_control_api_auth_and_job_creation(tmp_path: Path):
         json={"language": "Klingon"},
     )
     assert invalid_language.status_code == 422
+    assert client.get(
+        "/api/jobs?limit=201",
+        headers={"Authorization": "Bearer " + token},
+    ).status_code == 422
 
 
 def test_api_rejects_approval_before_job_is_ready(tmp_path: Path):
