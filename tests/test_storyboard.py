@@ -82,7 +82,7 @@ def test_storyboard_retries_invalid_markdown_wrapped_response():
             return SimpleNamespace(content=content)
 
     client = RetryClient()
-    result = asyncio.run(StoryboardAgent(client).create(_script()))
+    result = asyncio.run(StoryboardAgent(client, max_attempts=2).create(_script()))
     assert len(result.scenes) == 4
     assert client.calls == 2
 
