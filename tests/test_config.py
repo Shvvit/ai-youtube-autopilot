@@ -24,6 +24,6 @@ def test_worker_settings_are_loaded_from_env_file(tmp_path):
     )
     settings = Settings(_env_file=env_file)
 
-    assert settings.api_token == "token-abcdefghijklmnopqrstuvwxyz"
+    assert settings.api_token.get_secret_value() == "token-abcdefghijklmnopqrstuvwxyz"
     assert settings.database_path == "state/jobs.sqlite3"
     assert settings.output_dir == "state/output"
