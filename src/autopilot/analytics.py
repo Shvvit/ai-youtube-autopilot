@@ -17,17 +17,17 @@ class YouTubeAnalyticsReader:
     def fetch_daily(self, *, days: int = 28) -> list[dict]:
         if not 1 <= days <= 90:
             raise ValueError("days must be between 1 and 90")
+        if (
+            not self.settings.youtube_credentials_json
+            or not self.settings.youtube_credentials_json.get_secret_value().strip()
+        ):
+            raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
         except ImportError as exc:
             raise PublishingError("Install the optional YouTube dependencies.") from exc
-        if (
-            not self.settings.youtube_credentials_json
-            or not self.settings.youtube_credentials_json.get_secret_value().strip()
-        ):
-            raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             credentials_data = json.loads(
                 self.settings.youtube_credentials_json.get_secret_value()
