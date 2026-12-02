@@ -27,3 +27,17 @@ def test_worker_settings_are_loaded_from_env_file(tmp_path):
     assert settings.api_token.get_secret_value() == "token-abcdefghijklmnopqrstuvwxyz"
     assert settings.database_path == "state/jobs.sqlite3"
     assert settings.output_dir == "state/output"
+
+
+def test_secret_settings_are_masked_in_repr():
+    settings = Settings(
+        _env_file=None,
+        OPENROUTER_API_KEY="openrouter-secret-value",
+        AUTOPILOT_API_TOKEN="api-token-secret-value",
+        YOUTUBE_CREDENTIALS_JSON='{"refresh_token":"oauth-refresh-secret"}',
+    )
+    representation = repr(settings)
+
+    assert "openrouter-secret-value" not in representation
+    assert "api-token-secret-value" not in representation
+    assert "oauth-refresh-secret" not in representation
