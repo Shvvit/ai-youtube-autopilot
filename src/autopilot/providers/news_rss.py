@@ -130,6 +130,8 @@ class GoogleNewsRSSProvider:
                     continue
 
                 discovered.extend(_parse_articles(channel, limit))
+                if len(discovered) >= limit:
+                    break
 
         if failures and len(failures) == len(feeds):
             raise NewsSearchError(
