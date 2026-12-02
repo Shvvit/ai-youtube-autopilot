@@ -130,7 +130,13 @@ class GoogleNewsRSSProvider:
                     continue
 
                 discovered.extend(_parse_articles(channel, limit))
-                if len(discovered) >= limit:
+                publisher_hosts = {
+                    urlparse(article.url).netloc.lower() for article in discovered
+                }
+                if (
+                    len(discovered) >= limit
+                    and len(publisher_hosts) >= min(2, limit)
+                ):
                     break
 
         if failures and len(failures) == len(feeds):
