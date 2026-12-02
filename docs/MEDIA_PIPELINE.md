@@ -28,9 +28,10 @@ This is a rights-metadata gate, not an automatic copyright determination. The ma
 
 `ProductionPipeline.produce(report, output_dir)`:
 1. generates a script from supported claims only,
-2. saves `script.json`,
-3. synthesizes narration and writes captions,
-4. renders `short.mp4`,
-5. writes a production manifest.
+2. creates and validates a 3–8 scene storyboard,
+3. selects distinct CC0/public-domain-labelled visuals for every scene (otherwise the job stops),
+4. synthesizes narration in the requested language and writes estimated-timing captions,
+5. renders the multi-scene `short.mp4` with FFmpeg,
+6. writes a production manifest and checks the MP4 with FFprobe.
 
 The result is a draft artifact. There is no YouTube upload or autonomous publishing in this stage. FFmpeg, TTS service access, storage, and worker hosting must be provided by the deployment.
