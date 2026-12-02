@@ -4,9 +4,11 @@ This stage connects the evidence-gated script agent to speech synthesis and a ve
 
 ## Voice
 
-`EdgeTTSProvider` is an optional adapter using the `edge-tts` Python package. It currently allows two Polish voices:
-- `pl-PL-ZofiaNeural`
-- `pl-PL-MarekNeural`
+`EdgeTTSProvider` is an optional adapter using the `edge-tts` Python package. It selects a voice to match the requested language:
+- Polish: `pl-PL-ZofiaNeural` or `pl-PL-MarekNeural`
+- English: `en-US-AriaNeural` or `en-US-GuyNeural`
+
+The API accepts only `Polish` and `English`, keeping script language and narration voice aligned.
 
 Install with `pip install -e ".[voice]"`. This adapter communicates with Microsoft's Edge online speech service through an unofficial client; it is not an SLA-backed API, and availability, quotas, and terms may change. It requires network access. The rest of the project and CI do not require this optional dependency.
 
