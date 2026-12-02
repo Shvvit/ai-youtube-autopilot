@@ -41,6 +41,14 @@ jobs:
         run: cp .env.example .env && docker compose config --quiet
       - name: Build remote worker image
         run: docker build --tag ai-youtube-autopilot:ci .
+      - name: Verify FFmpeg, FFprobe, subtitle filter, and font inside the image
+        run: |
+          docker run --rm --entrypoint sh ai-youtube-autopilot:ci -c '
+            command -v ffmpeg &&
+            command -v ffprobe &&
+            ffmpeg -filters | grep -E "[[:space:]]subtitles[[:space:]]" &&
+            fc-match "DejaVu Sans"
+          '
 
   ffmpeg-smoke:
     runs-on: ubuntu-latest
