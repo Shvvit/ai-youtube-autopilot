@@ -37,6 +37,10 @@ def test_edge_tts_provider_uses_optional_client_and_creates_artifacts(
             Path(path).write_bytes(b"x" * 2048)
 
     monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=FakeCommunicate))
+    monkeypatch.setattr("autopilot.media.voice.shutil.which", lambda _: "/usr/bin/ffprobe")
+    monkeypatch.setattr("autopilot.media.voice.subprocess.run", lambda *a, **k: SimpleNamespace(
+        stdout='{"format":{"duration":"24.984"}}'
+    ))
     script = SimpleNamespace(
         hook="Zobacz, co się stało.",
         narration="To jest przykładowa narracja do testu. " * 8,
@@ -46,7 +50,9 @@ def test_edge_tts_provider_uses_optional_client_and_creates_artifacts(
     artifact = asyncio.run(EdgeTTSProvider().synthesize(script, tmp_path))
     assert artifact.audio_path.is_file()
     assert artifact.captions_path.is_file()
-    assert artifact.timing_is_estimated
+    assert artifact.duration_seconds == 24.984
+    assert not artifact.timing_is_estimated
+    assert "00:00:24,984" in artifact.captions_path.read_text(encoding="utf-8")
 
 
 def test_edge_tts_reports_missing_optional_dependency(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,7 +101,8 @@ def test_renderer_uses_argument_list_and_writes_manifest(tmp_path: Path, monkeyp
 
     def fake_run(command, **kwargs):
         assert kwargs["shell"] is False
-        assert "-shortest" in command
+        assert "-af" in command
+        assert any(item.startswith("apad=whole_dur=") for item in command)
         Path(command[-1]).write_bytes(b"m" * 12_000)
         return SimpleNamespace(returncode=0)
 
@@ -127,6 +134,7 @@ def test_renderer_builds_multi_scene_filter_graph(tmp_path: Path, monkeypatch: p
         assert "-filter_complex" in command
         graph = command[command.index("-filter_complex") + 1]
         assert "concat=n=2" in graph
+        assert "-shortest" not in command
         assert "[vout]" in graph
         Path(command[-1]).write_bytes(b"m" * 12_000)
         return SimpleNamespace(returncode=0)
