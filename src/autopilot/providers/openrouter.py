@@ -1,16 +1,26 @@
-"""Small OpenRouter chat-completions adapter.
-
-No paid fallback is selected implicitly. Provider errors are surfaced to the
-orchestrator, which can pause or apply an explicitly configured fallback policy.
-"""
+"""OpenRouter chat adapter with a strictly free-model fallback chain."""
 from __future__ import annotations
 
 import asyncio
+import os
 from dataclasses import dataclass
 
 import httpx
 
 from autopilot.config import Settings
+
+
+FREE_FALLBACK_MODELS = (
+    "baidu/ernie-5.5-flash-preview:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "recursive/flint-v1.0:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "liquid/lfm-3-1.7b:free",
+)
 
 
 @dataclass(frozen=True)
@@ -42,6 +52,18 @@ class OpenRouterClient:
         self.timeout_seconds = timeout_seconds
         self.max_attempts = max_attempts
 
+    def _model_chain(self) -> tuple[str, ...]:
+        primary = self.settings.openrouter_model.strip() or "openrouter/free"
+        configured = os.getenv("OPENROUTER_FALLBACK_MODELS", "")
+        fallbacks = (
+            tuple(item.strip() for item in configured.split(",") if item.strip())
+            if configured.strip()
+            else FREE_FALLBACK_MODELS
+        )
+        # Explicit fallback IDs must be free variants; never silently spend.
+        fallbacks = tuple(item for item in fallbacks if item.endswith(":free"))
+        return tuple(dict.fromkeys((primary, *fallbacks)))
+
     async def chat(self, prompt: str, *, system: str | None = None) -> ChatResult:
         api_key = (self.settings.openrouter_api_key or "").strip()
         if not api_key:
@@ -65,75 +87,89 @@ class OpenRouterClient:
         if self.settings.openrouter_http_referer:
             headers["HTTP-Referer"] = self.settings.openrouter_http_referer
 
-        payload = {"model": self.settings.openrouter_model, "messages": messages}
-        last_empty_error: OpenRouterError | None = None
-        for attempt in range(self.max_attempts):
-            try:
-                async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                    response = await client.post(
-                        f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions",
-                        headers=headers,
-                        json=payload,
+        models = self._model_chain()
+        last_error: OpenRouterError | None = None
+        for model_index, model in enumerate(models):
+            payload = {"model": model, "messages": messages}
+            for attempt in range(self.max_attempts):
+                try:
+                    async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                        response = await client.post(
+                            f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions",
+                            headers=headers,
+                            json=payload,
+                        )
+                        response.raise_for_status()
+                        data = response.json()
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
+                    retryable = status == 429 or status in {500, 502, 503, 504}
+                    last_error = OpenRouterError(
+                        f"OpenRouter returned HTTP {status} for model {model}."
                     )
-                    response.raise_for_status()
-                    data = response.json()
-            except httpx.HTTPStatusError as exc:
-                status_code = exc.response.status_code
-                retryable = status_code == 429 or status_code in {500, 502, 503, 504}
-                if retryable and attempt + 1 < self.max_attempts:
-                    retry_after = exc.response.headers.get("Retry-After")
-                    try:
-                        delay = min(max(float(retry_after), 0.0), 30.0) if retry_after else min(2.0 ** (attempt + 1), 20.0)
-                    except ValueError:
-                        delay = min(2.0 ** (attempt + 1), 20.0)
-                    await asyncio.sleep(delay)
-                    continue
-                detail = " Retry limit reached; wait and retry later or check OpenRouter limits." if retryable else ""
-                raise OpenRouterError(
-                    f"OpenRouter returned HTTP {status_code}.{detail}"
-                ) from exc
-            except httpx.TimeoutException as exc:
-                raise OpenRouterError(
-                    f"OpenRouter request timed out ({type(exc).__name__})."
-                ) from exc
-            except httpx.RequestError as exc:
-                raise OpenRouterError(
-                    f"OpenRouter network error ({type(exc).__name__})."
-                ) from exc
-            except ValueError as exc:
-                raise OpenRouterError("OpenRouter returned invalid JSON.") from exc
+                    if retryable and attempt + 1 < self.max_attempts:
+                        retry_after = exc.response.headers.get("Retry-After")
+                        try:
+                            delay = min(max(float(retry_after), 0.0), 30.0) if retry_after else min(2.0 ** (attempt + 1), 20.0)
+                        except ValueError:
+                            delay = min(2.0 ** (attempt + 1), 20.0)
+                        await asyncio.sleep(delay)
+                        continue
+                    if retryable:
+                        break
+                    raise last_error from exc
+                except httpx.TimeoutException as exc:
+                    last_error = OpenRouterError(
+                        f"OpenRouter request timed out ({type(exc).__name__}) for model {model}."
+                    )
+                    break
+                except httpx.RequestError as exc:
+                    last_error = OpenRouterError(
+                        f"OpenRouter network error ({type(exc).__name__}) for model {model}."
+                    )
+                    break
+                except ValueError as exc:
+                    last_error = OpenRouterError("OpenRouter returned invalid JSON.")
+                    break
 
-            try:
-                message = data["choices"][0]["message"]
-                content = message.get("content")
-                model = data.get("model", self.settings.openrouter_model)
-            except (KeyError, IndexError, TypeError, AttributeError) as exc:
-                raise OpenRouterError(
-                    "OpenRouter response did not contain a chat message."
-                ) from exc
+                try:
+                    message = data["choices"][0]["message"]
+                    content = message.get("content")
+                    returned_model = data.get("model", model)
+                except (KeyError, IndexError, TypeError, AttributeError):
+                    last_error = OpenRouterError(
+                        f"OpenRouter response did not contain a chat message (model={model})."
+                    )
+                    break
 
-            # Some compatible providers return text as content blocks rather than
-            # one string. Join only explicit text blocks; ignore non-text payloads.
-            if isinstance(content, list):
-                content = "".join(
-                    block.get("text", "")
-                    for block in content
-                    if isinstance(block, dict) and isinstance(block.get("text"), str)
+                if isinstance(content, list):
+                    content = "".join(
+                        block.get("text", "")
+                        for block in content
+                        if isinstance(block, dict) and isinstance(block.get("text"), str)
+                    )
+                if isinstance(content, str) and content.strip():
+                    return ChatResult(
+                        content=content.strip(),
+                        model=str(returned_model),
+                        request_id=data.get("id"),
+                    )
+
+                last_error = OpenRouterError(
+                    "OpenRouter returned an empty or non-text response "
+                    f"(attempt {attempt + 1}/{self.max_attempts}, model={model}, "
+                    f"request_id={data.get('id', 'unknown')})."
                 )
-            if isinstance(content, str) and content.strip():
-                return ChatResult(
-                    content=content.strip(),
-                    model=str(model),
-                    request_id=data.get("id"),
-                )
+                if attempt + 1 < self.max_attempts:
+                    await asyncio.sleep(1.0 * (attempt + 1))
 
-            last_empty_error = OpenRouterError(
-                "OpenRouter returned an empty or non-text response "
-                f"(attempt {attempt + 1}/{self.max_attempts}, model={model}, "
-                f"request_id={data.get('id', 'unknown')})."
-            )
-            if attempt + 1 < self.max_attempts:
-                await asyncio.sleep(1.0 * (attempt + 1))
+            # Try another free provider after this model's retries are exhausted.
+            if model_index + 1 < len(models):
+                await asyncio.sleep(0.25)
 
-        assert last_empty_error is not None
-        raise last_empty_error
+        assert last_error is not None
+        raise OpenRouterError(
+            f"All configured free OpenRouter models failed ({len(models)} tried). "
+            f"Last error: {last_error} Check the account-wide free request quota "
+            "and provider status."
+        ) from last_error
