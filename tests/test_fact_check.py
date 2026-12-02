@@ -3,6 +3,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+import pytest
 
 from autopilot.agents.fact_check import FactCheckAgent
 from autopilot.agents.research import ResearchedTopic
@@ -45,6 +46,7 @@ class FakeLLM:
                 }
             ),
             model="test-model",
+            request_id="test-request",
         )
 
 
@@ -69,16 +71,19 @@ def make_topic() -> ResearchedTopic:
     return ResearchedTopic(ranked, articles, 8, 8)
 
 
-def test_fact_checker_validates_quotes_and_requires_two_hosts() -> None:
+def make_fetcher() -> WebPageFetcher:
     def handler(request: httpx.Request) -> httpx.Response:
         html = "<html><title>Source</title><body><p>" + TEXT + "</p></body></html>"
         return httpx.Response(200, headers={"content-type": "text/html"}, text=html)
 
-    fetcher = WebPageFetcher(
+    return WebPageFetcher(
         transport=httpx.MockTransport(handler),
         resolver=lambda host: ["93.184.216.34"],
     )
-    report = asyncio.run(FactCheckAgent(FakeLLM(), fetcher).check(make_topic()))
+
+
+def test_fact_checker_validates_quotes_and_requires_two_hosts() -> None:
+    report = asyncio.run(FactCheckAgent(FakeLLM(), make_fetcher()).check(make_topic()))
     assert len(report.sources) == 2
     assert len(report.assessments) == 1
     assessment = report.assessments[0]
@@ -113,23 +118,12 @@ def test_one_source_never_becomes_supported() -> None:
                     }
                 ),
                 model="test-model",
+                request_id="single-source",
             )
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200,
-            headers={"content-type": "text/html"},
-            text="<html><title>Source</title><body><p>" + TEXT + "</p></body></html>",
-        )
-
-    fetcher = WebPageFetcher(
-        transport=httpx.MockTransport(handler),
-        resolver=lambda host: ["93.184.216.34"],
-    )
-    report = asyncio.run(FactCheckAgent(SingleSourceLLM(), fetcher).check(topic))
+    report = asyncio.run(FactCheckAgent(SingleSourceLLM(), make_fetcher()).check(topic))
     assert report.assessments[0].status == "insufficient_evidence"
     assert len(report.assessments[0].citations) == 1
-
 
 
 def test_evidence_excerpt_is_bounded_and_keeps_complete_words() -> None:
@@ -152,3 +146,25 @@ def test_fact_check_report_records_rejected_citations() -> None:
         citation_rejections=("claim_1: quotation did not match",),
     )
     assert len(report.citation_rejections) == 1
+
+
+def test_extract_json_accepts_short_preamble() -> None:
+    from autopilot.agents.fact_check import _extract_json
+
+    assert _extract_json('Here is the result:\n{"assessments": []}') == '{"assessments": []}'
+
+
+def test_invalid_model_assessment_has_actionable_diagnostic() -> None:
+    class InvalidLLM:
+        async def chat(self, prompt: str, *, system: str | None = None):
+            return SimpleNamespace(
+                content='{"assessments":[{"claim":"x"}]}',
+                model="test-free-model",
+                request_id="diagnostic-request",
+            )
+
+    with pytest.raises(ValueError, match="test-free-model") as exc:
+        asyncio.run(FactCheckAgent(InvalidLLM(), make_fetcher()).check(make_topic()))
+
+    assert "diagnostic-request" in str(exc.value)
+    assert "ValidationError" in str(exc.value)
