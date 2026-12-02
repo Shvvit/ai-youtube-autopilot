@@ -84,9 +84,9 @@ class WikimediaCommonsProvider:
             page_url = info.get("descriptionurl", "")
             if not isinstance(image_url, str) or not isinstance(page_url, str):
                 continue
-            parsed = urlsplit(image_url)
-            page_parts = urlsplit(page_url)
             try:
+                parsed = urlsplit(image_url)
+                page_parts = urlsplit(page_url)
                 image_port, page_port = parsed.port, page_parts.port
             except ValueError:
                 continue
@@ -137,11 +137,11 @@ class WikimediaCommonsProvider:
     ) -> Path:
         if not rights_confirmed:
             raise AssetDiscoveryError("Human rights review is required before downloading an asset.")
-        parsed = urlsplit(candidate.image_url)
         try:
+            parsed = urlsplit(candidate.image_url)
             image_port = parsed.port
         except ValueError as exc:
-            raise AssetDiscoveryError("Image URL contains an invalid port.") from exc
+            raise AssetDiscoveryError("Image URL is malformed.") from exc
         if (
             parsed.scheme != "https"
             or parsed.hostname != "upload.wikimedia.org"
