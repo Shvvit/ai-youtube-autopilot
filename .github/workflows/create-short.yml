@@ -55,7 +55,6 @@ jobs:
         uses: FedericoCarboni/setup-ffmpeg@v3
         with:
           ffmpeg-version: release
-          linking-type: static
         id: setup-ffmpeg
 
       - name: Verify FFmpeg tools
