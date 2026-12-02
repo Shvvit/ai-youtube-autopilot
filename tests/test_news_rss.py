@@ -74,7 +74,24 @@ def test_google_news_rss_reports_permanent_http_errors_without_retry() -> None:
     else:
         raise AssertionError("Expected NewsSearchError")
 
-    assert calls == 1
+    assert calls == 2
+
+
+def test_google_results_survive_permanent_bing_fallback_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "news.google.com":
+            return httpx.Response(200, content=RSS)
+        return httpx.Response(403, text="Bing forbidden")
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler),
+        max_attempts=1,
+        retry_delay_seconds=0,
+    )
+    articles = asyncio.run(provider.search("test"))
+
+    assert len(articles) == 1
+    assert articles[0].url == "https://example.com/story"
 
 
 def test_google_news_empty_feed_falls_back_to_bing_and_unwraps_publisher_url() -> None:
