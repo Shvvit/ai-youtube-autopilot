@@ -58,23 +58,29 @@ def rank_topics(ideas: list[TopicIdea]) -> list[RankedTopic]:
 
 
 def _extract_json(text: str) -> str:
-    """Accept raw JSON or a single fenced JSON block."""
+    """Extract the first complete JSON array, even if the model adds prose or fences."""
     cleaned = text.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        cleaned = "\n".join(lines).strip()
-    return cleaned
+    decoder = json.JSONDecoder()
+    for index, character in enumerate(cleaned):
+        if character != "[":
+            continue
+        try:
+            value, end = decoder.raw_decode(cleaned[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, list):
+            return cleaned[index : index + end]
+    raise ValueError("No complete JSON array found in model response.")
 
 
 class TopicIdeaAgent:
     """Generate topic candidates; a separate research stage must verify claims."""
 
-    def __init__(self, client: OpenRouterClient) -> None:
+    def __init__(self, client: OpenRouterClient, *, max_attempts: int = 3) -> None:
+        if not 1 <= max_attempts <= 4:
+            raise ValueError("max_attempts must be between 1 and 4")
         self.client = client
+        self.max_attempts = max_attempts
 
     async def generate(self, *, count: int = 8, language: str = "Polish") -> list[RankedTopic]:
         if not 1 <= count <= 20:
@@ -104,14 +110,26 @@ Return a JSON array. Every item must contain:
 
 Do not invent sources, statistics, quotes, or claims of current popularity.
 """
-        result = await self.client.chat(prompt, system=system)
-        try:
-            payload = json.loads(_extract_json(result.content))
-            ideas = TypeAdapter(list[TopicIdea]).validate_python(payload)
-        except (json.JSONDecodeError, ValidationError) as exc:
-            raise ValueError("The model did not return a valid topic candidate JSON array.") from exc
+        last_error = "Unknown topic response validation error."
+        for attempt in range(1, self.max_attempts + 1):
+            attempt_prompt = prompt
+            if attempt > 1:
+                attempt_prompt += (
+                    "\n\nYour previous response was invalid: "
+                    f"{last_error}. Return a corrected complete JSON array only. "
+                    "Do not add markdown, comments, or surrounding prose."
+                )
+            result = await self.client.chat(attempt_prompt, system=system)
+            try:
+                payload = json.loads(_extract_json(result.content))
+                ideas = TypeAdapter(list[TopicIdea]).validate_python(payload)
+                if len(ideas) != count:
+                    raise ValueError(f"Expected {count} topic ideas, received {len(ideas)}.")
+                return rank_topics(ideas)
+            except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+                last_error = str(exc)[:1200]
 
-        if len(ideas) != count:
-            raise ValueError(f"Expected {count} topic ideas, received {len(ideas)}.")
-
-        return rank_topics(ideas)
+        raise ValueError(
+            f"The model did not return a valid topic candidate JSON array "
+            f"after {self.max_attempts} attempts. Last validation error: {last_error}"
+        )
