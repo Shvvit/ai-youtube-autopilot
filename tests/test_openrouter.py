@@ -240,3 +240,18 @@ def test_openrouter_rejects_insecure_base_url_before_network() -> None:
     )
     with pytest.raises(OpenRouterError, match="must be an HTTPS URL"):
         asyncio.run(OpenRouterClient(settings).chat("hello"))
+
+
+def test_openrouter_caps_fallback_chain_to_three_total_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(
+        "OPENROUTER_FALLBACK_MODELS",
+        "provider/one:free,provider/two:free,provider/three:free,provider/four:free",
+    )
+    settings = Settings(
+        _env_file=None,
+        OPENROUTER_API_KEY="test-key",
+        OPENROUTER_MODEL="openrouter/free",
+    )
+    assert OpenRouterClient(settings)._model_chain() == (
+        "openrouter/free", "provider/one:free", "provider/two:free"
+    )
