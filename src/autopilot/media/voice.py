@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Protocol
@@ -20,7 +23,8 @@ class VoiceArtifact:
     captions_path: Path
     voice: str
     estimated_duration_seconds: int
-    timing_is_estimated: bool = True
+    duration_seconds: float
+    timing_is_estimated: bool = False
 
 
 class VoiceGenerationError(RuntimeError):
@@ -63,7 +67,17 @@ class EdgeTTSProvider:
             await asyncio.wait_for(communicate.save(str(audio_path)), timeout=180)
             if not audio_path.is_file() or audio_path.stat().st_size < 1024:
                 raise VoiceGenerationError("Speech service returned an empty or invalid audio file.")
-            captions = build_captions(narration, float(script.estimated_seconds))
+            if shutil.which("ffprobe") is None:
+                raise VoiceGenerationError("ffprobe is required to measure the generated narration.")
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                 "-of", "json", str(audio_path)],
+                check=True, capture_output=True, text=True, timeout=30, shell=False,
+            )
+            duration = float(json.loads(probe.stdout)["format"]["duration"])
+            if not 0 < duration <= 65:
+                raise VoiceGenerationError("Generated narration duration is outside the supported 0–65 second range.")
+            captions = build_captions(narration, duration)
             write_srt(captions, captions_path)
         except Exception as exc:
             if isinstance(exc, VoiceGenerationError):
@@ -74,4 +88,5 @@ class EdgeTTSProvider:
             captions_path=captions_path,
             voice=self.voice,
             estimated_duration_seconds=script.estimated_seconds,
+            duration_seconds=duration,
         )
