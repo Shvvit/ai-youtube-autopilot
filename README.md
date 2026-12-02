@@ -5,7 +5,7 @@ A cloud-first system for researching, producing, reviewing, and publishing origi
 ## MVP capabilities in the repository
 
 - AI topic ideation through OpenRouter, with a transparent deterministic ranking stage.
-- Keyless Google News RSS discovery and bounded public HTML retrieval.
+- Keyless Google News/Bing News RSS discovery and bounded public HTML retrieval.
 - Evidence-constrained fact checking: fetched-source URLs, exact quote validation, and a two-host corroboration gate.
 - Short script and storyboard generation, constrained to verified claims and exact narration excerpts.
 - Automatic Commons image discovery. The worker auto-selects only CC0/public-domain-labelled files; all other licenses are left out for human review. Metadata is retained in the production manifest.
