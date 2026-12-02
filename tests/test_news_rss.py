@@ -27,3 +27,51 @@ def test_google_news_rss_parses_article_fields() -> None:
     assert articles[0].source == "Example News"
     assert articles[0].published_at is not None
     assert articles[0].url == "https://example.com/story"
+
+
+
+def test_google_news_rss_retries_temporary_server_errors() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(503, text="temporary unavailable")
+        return httpx.Response(200, content=RSS)
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler),
+        max_attempts=2,
+        retry_delay_seconds=0,
+    )
+    articles = asyncio.run(provider.search("test"))
+
+    assert calls == 2
+    assert len(articles) == 1
+
+
+def test_google_news_rss_reports_permanent_http_errors_without_retry() -> None:
+    from autopilot.providers.news_rss import NewsSearchError
+
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(403, text="forbidden")
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler),
+        max_attempts=3,
+        retry_delay_seconds=0,
+    )
+
+    try:
+        asyncio.run(provider.search("test"))
+    except NewsSearchError as exc:
+        assert "HTTP 403" in str(exc)
+    else:
+        raise AssertionError("Expected NewsSearchError")
+
+    assert calls == 1
