@@ -5,16 +5,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from autopilot.agents.fact_check import FactCheckReport
+from autopilot.agents.fact_check import Citation, ClaimAssessment, FactCheckReport
 from autopilot.agents.research import ResearchedTopic
 from autopilot.agents.topics import RankedTopic, TopicIdea, TopicScores
-from autopilot.orchestrator import AutopilotOrchestrator, NoResearchCandidates
+from autopilot.orchestrator import AutopilotOrchestrator, NoResearchCandidates, NoVerifiedClaims
 from autopilot.providers.news_rss import NewsArticle
 
 
-def topic():
+def topic(title="Dlaczego niebo jest niebieskie"):
     idea = TopicIdea(
-        title="Dlaczego niebo jest niebieskie", category="Nauka",
+        title=title, category="Nauka",
         hook="Czy zastanawiałeś się, dlaczego niebo jest niebieskie?",
         concept="Krótkie wyjaśnienie rozpraszania światła w atmosferze.",
         audience_fit="Dla osób ciekawych prostych zjawisk naukowych.",
@@ -27,7 +27,7 @@ def topic():
 
 class FakeTopics:
     async def generate(self, *, count, language):
-        return [topic()]
+        return [topic(), topic("Dlaczego oceany są słone")]
 
 
 class FakeResearch:
@@ -37,14 +37,44 @@ class FakeResearch:
     async def research(self, topics):
         if not self.with_articles:
             return [ResearchedTopic(topics[0], (), 0, topics[0].score)]
-        article = NewsArticle("Nauka o świetle", "https://example.org/article",
-                              "Example", datetime.now(UTC), "Opis")
-        return [ResearchedTopic(topics[0], (article,), 7, 7.8)]
+        results = []
+        for index, candidate in enumerate(topics):
+            article = NewsArticle(
+                f"Materiał {index}", f"https://example{index}.org/article",
+                f"Example {index}", datetime.now(UTC), "Opis",
+            )
+            results.append(ResearchedTopic(candidate, (article,), 7, 7.8))
+        return results
+
+
+def supported_report(researched):
+    assessment = ClaimAssessment(
+        claim="To jest potwierdzona informacja.",
+        status="supported",
+        confidence=0.9,
+        explanation="Dwa niezależne źródła potwierdzają tę informację.",
+        citations=[
+            Citation(source_url="https://one.example/a", source_title="One", quote="Dokładny cytat ze źródła numer jeden."),
+            Citation(source_url="https://two.example/b", source_title="Two", quote="Dokładny cytat ze źródła numer dwa."),
+        ],
+    )
+    return FactCheckReport(researched.candidate.idea.title, (assessment,), (), (), "fake-model")
 
 
 class FakeFactChecker:
     async def check(self, researched):
-        return FactCheckReport(researched.candidate.idea.title, (), (), (), "fake-model")
+        return supported_report(researched)
+
+
+class RetryFactChecker:
+    def __init__(self):
+        self.calls = 0
+
+    async def check(self, researched):
+        self.calls += 1
+        if self.calls == 1:
+            return FactCheckReport(researched.candidate.idea.title, (), (), ("No readable pages",), "fake-model")
+        return supported_report(researched)
 
 
 class FakeProduction:
@@ -66,6 +96,16 @@ def test_orchestrator_runs_to_quality_checked_video_metadata(tmp_path: Path):
     assert (tmp_path / "job" / "topics.json").is_file()
     assert (tmp_path / "job" / "research.json").is_file()
     assert (tmp_path / "job" / "fact-check.json").is_file()
+    assert (tmp_path / "job" / "fact-check-attempts.json").is_file()
+
+
+def test_orchestrator_tries_next_topic_if_first_has_no_verified_claims(tmp_path: Path):
+    checker = RetryFactChecker()
+    runner = AutopilotOrchestrator(FakeTopics(), FakeResearch(), checker, FakeProduction())
+    result = asyncio.run(runner.run(tmp_path / "job"))
+    assert checker.calls == 2
+    assert result["topic"] == "Dlaczego oceany są słone"
+    assert len(__import__("json").loads((tmp_path / "job" / "fact-check-attempts.json").read_text())) == 2
 
 
 def test_orchestrator_pauses_when_research_has_no_sources(tmp_path: Path):
@@ -74,3 +114,14 @@ def test_orchestrator_pauses_when_research_has_no_sources(tmp_path: Path):
     )
     with pytest.raises(NoResearchCandidates):
         asyncio.run(runner.run(tmp_path / "job"))
+
+
+def test_orchestrator_pauses_after_three_unverified_candidates(tmp_path: Path):
+    class NoEvidence:
+        async def check(self, researched):
+            return FactCheckReport(researched.candidate.idea.title, (), (), ("No readable pages",), "fake-model")
+
+    runner = AutopilotOrchestrator(FakeTopics(), FakeResearch(), NoEvidence(), FakeProduction())
+    with pytest.raises(NoVerifiedClaims):
+        asyncio.run(runner.run(tmp_path / "job"))
+    assert (tmp_path / "job" / "fact-check-attempts.json").is_file()
