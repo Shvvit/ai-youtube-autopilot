@@ -34,6 +34,7 @@ class ServiceRuntime:
         self.output_root = output_root
         self.api_token = api_token
         self.tasks: dict[str, asyncio.Task] = {}
+        self.publish_lock = asyncio.Lock()
 
     def authenticate(self, authorization: str | None) -> None:
         expected = f"Bearer {self.api_token}"
@@ -180,28 +181,29 @@ def create_app(
         runtime.authenticate(authorization)
         if publisher is None:
             raise HTTPException(status_code=503, detail="YouTube publisher is not configured.")
-        try:
-            job = runtime.store.get(job_id)
-            if job is None:
-                raise HTTPException(status_code=404, detail="Job not found.")
-            if job.status != "approved":
-                raise HTTPException(status_code=409, detail="Approve this job before publishing.")
-            result = await asyncio.to_thread(
-                publisher.publish, Path(job.video_path or ""),
-                title=(job.metadata or {}).get("script_title") or job.topic or "YouTube Short",
-                description=("Sources:\n" + "\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
-                approved=bool(job.approved_at), privacy_status="private",
-            )
-            updated = runtime.store.transition(
-                job_id, "published", metadata={"youtube_video_id": result.video_id},
-            )
-            return updated.__dict__
-        except HTTPException:
-            raise
-        except PublishingDisabled as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        async with runtime.publish_lock:
+            try:
+                job = runtime.store.get(job_id)
+                if job is None:
+                    raise HTTPException(status_code=404, detail="Job not found.")
+                if job.status != "approved":
+                    raise HTTPException(status_code=409, detail="Approve this job before publishing.")
+                result = await asyncio.to_thread(
+                    publisher.publish, Path(job.video_path or ""),
+                    title=(job.metadata or {}).get("script_title") or job.topic or "YouTube Short",
+                    description=("Sources:\n" + "\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
+                    approved=bool(job.approved_at), privacy_status="private",
+                )
+                updated = runtime.store.transition(
+                    job_id, "published", metadata={"youtube_video_id": result.video_id},
+                )
+                return updated.__dict__
+            except HTTPException:
+                raise
+            except PublishingDisabled as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return app
 
