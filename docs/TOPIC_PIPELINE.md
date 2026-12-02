@@ -23,6 +23,6 @@ Each idea contains a working title, category, opening hook, short concept, audie
 ## Limits
 
 - Requests are limited to 1–20 candidates per call.
-- The configured OpenRouter model is used as-is.
+- Only `openrouter/free` or model IDs ending in `:free` are accepted; paid model IDs are rejected before network access.
 - Invalid JSON or schema output fails the task visibly; it is not silently repaired into invented content.
 - The agent must not describe a subject as trending without live evidence.
