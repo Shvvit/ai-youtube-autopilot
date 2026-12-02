@@ -36,7 +36,7 @@ free model is available, the job should fail rather than switch to a paid model.
 - GitHub Free includes limited artifact storage (shared with GitHub Packages). Delete old
   artifacts or reduce retention if storage fills.
 - Scheduled workflows can be delayed by GitHub load and are not an exact-time guarantee.
-- The daily schedule can be changed or removed in `.github/workflows/create-short.yml`.
+- Scheduled production is currently disabled; re-enable it only after quota and quality checks are approved.
 - One workflow run creates one draft. It never approves or uploads a video automatically.
 
 ## Persistent VM/container deployment
