@@ -42,6 +42,12 @@ def test_control_api_auth_and_job_creation(tmp_path: Path):
                        headers={"Authorization": "Bearer " + token}).json()["status"] == "approved"
     assert client.get("/api/analytics", headers={"Authorization": "Bearer " + token}).json()
     assert client.get("/health").json()["status"] == "ok"
+    invalid_language = client.post(
+        "/api/jobs",
+        headers={"Authorization": "Bearer " + token},
+        json={"language": "Klingon"},
+    )
+    assert invalid_language.status_code == 422
 
 
 def test_api_rejects_approval_before_job_is_ready(tmp_path: Path):
