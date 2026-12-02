@@ -66,7 +66,8 @@ class OpenRouterClient:
             else FREE_FALLBACK_MODELS
         )
         # Explicit fallback IDs must be free variants; never silently spend.
-        fallbacks = tuple(item for item in fallbacks if item.endswith(":free"))
+        # Cap the chain so one failed model cannot fan out into many quota-consuming calls.
+        fallbacks = tuple(item for item in fallbacks if item.endswith(":free"))[:2]
         return tuple(dict.fromkeys((primary, *fallbacks)))
 
     async def chat(self, prompt: str, *, system: str | None = None) -> ChatResult:
