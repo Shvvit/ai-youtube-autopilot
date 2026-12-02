@@ -47,7 +47,7 @@ def test_quality_checker_rejects_unconfirmed_asset_rights(tmp_path, monkeypatch)
     video = tmp_path / "short.mp4"
     manifest = tmp_path / "production-manifest.json"
     video.write_bytes(b"x" * 12000)
-    manifest.write_text(json.dumps({"visual_assets": [
+    manifest.write_text(json.dumps({"scene_count": 1, "visual_assets": [
         {"rights_confirmed": False, "license": "CC BY", "attribution": "Creator"}
     ]}), encoding="utf-8")
     with pytest.raises(QualityCheckError, match="rights metadata"):
