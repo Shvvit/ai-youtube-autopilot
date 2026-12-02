@@ -6,11 +6,16 @@ from autopilot.media.render import VisualAsset
 
 
 class FakeCommons:
+    def __init__(self):
+        self.search_count = 0
+
     async def search(self, query, *, limit):
+        self.search_count += 1
+        suffix = self.search_count
         return [
-            SimpleNamespace(license_name="CC BY 4.0", image_url="https://upload.wikimedia.org/a.jpg", requires_human_review=True),
-            SimpleNamespace(license_name="CC0 1.0", image_url="https://upload.wikimedia.org/b.jpg",
-                            page_url="https://commons.wikimedia.org/wiki/File:b.jpg",
+            SimpleNamespace(license_name="CC BY 4.0", image_url=f"https://upload.wikimedia.org/a{suffix}.jpg", requires_human_review=True),
+            SimpleNamespace(license_name="CC0 1.0", image_url=f"https://upload.wikimedia.org/b{suffix}.jpg",
+                            page_url=f"https://commons.wikimedia.org/wiki/File:b{suffix}.jpg",
                             attribution="Creator", requires_human_review=False),
         ]
 
