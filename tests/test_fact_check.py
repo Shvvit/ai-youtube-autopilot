@@ -231,3 +231,19 @@ def test_google_news_input_urls_are_normalized_to_fetched_publisher_urls() -> No
         "https://one.example/story",
         "https://two.example/story",
     }
+
+def test_fact_checker_prompt_requires_direct_topic_relevance() -> None:
+    class PromptLLM(FakeLLM):
+        prompt = ""
+        system = ""
+
+        async def chat(self, prompt: str, *, system: str | None = None):
+            self.prompt = prompt
+            self.system = system or ""
+            return await super().chat(prompt, system=system)
+
+    client = PromptLLM()
+    asyncio.run(FactCheckAgent(client, make_fetcher()).check(make_topic()))
+    assert "Exact topic to verify: Badania naukowe" in client.prompt
+    assert "directly cover it" in client.prompt
+    assert "unrelated news event" in client.system
