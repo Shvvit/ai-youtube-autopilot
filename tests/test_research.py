@@ -58,3 +58,28 @@ def test_research_searches_each_topic_and_ranks_results() -> None:
 
 def test_no_sources_means_zero_evidence_score() -> None:
     assert _evidence_score([], datetime.now(UTC)) == 0
+
+
+
+class PartiallyFailingProvider(FakeProvider):
+    async def search(self, query: str, **kwargs: object) -> list[NewsArticle]:
+        from autopilot.providers.news_rss import NewsSearchError
+
+        if query == "Temat A":
+            raise NewsSearchError("Google News RSS returned HTTP 429.")
+        return await super().search(query, **kwargs)
+
+
+def test_one_rss_failure_does_not_cancel_other_topic_research() -> None:
+    provider = PartiallyFailingProvider()
+    agent = ResearchAgent(provider)  # type: ignore[arg-type]
+
+    results = asyncio.run(
+        agent.research([topic("Temat A"), topic("Temat B")])
+    )
+    by_title = {item.candidate.idea.title: item for item in results}
+
+    assert by_title["Temat A"].articles == ()
+    assert "HTTP 429" in (by_title["Temat A"].search_error or "")
+    assert len(by_title["Temat B"].articles) == 3
+    assert by_title["Temat B"].search_error is None
