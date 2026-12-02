@@ -127,3 +127,53 @@ def test_openrouter_fails_after_bounded_empty_responses(monkeypatch: pytest.Monk
     settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
     with pytest.raises(Exception, match="empty or non-text"):
         asyncio.run(OpenRouterClient(settings, max_attempts=2).chat("hello"))
+
+
+
+def test_openrouter_retries_rate_limit_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    calls = 0
+    waits: list[float] = []
+
+    class FakeResponse:
+        def __init__(self, limited: bool) -> None:
+            self.limited = limited
+            self.status_code = 429
+            self.headers = {"Retry-After": "3"}
+
+        def raise_for_status(self) -> None:
+            if self.limited:
+                request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+                response = httpx.Response(429, request=request, headers=self.headers)
+                raise httpx.HTTPStatusError("rate limited", request=request, response=response)
+
+        def json(self) -> dict[str, object]:
+            return {"choices": [{"message": {"content": "recovered"}}], "model": "test-model"}
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float) -> None:
+            self.timeout = timeout
+
+        async def __aenter__(self) -> Self:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, *, headers: dict[str, str], json: dict[str, object]):
+            nonlocal calls
+            calls += 1
+            return FakeResponse(limited=calls == 1)
+
+    async def record_wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("autopilot.providers.openrouter.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("autopilot.providers.openrouter.asyncio.sleep", record_wait)
+    settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
+    result = asyncio.run(OpenRouterClient(settings, max_attempts=2).chat("hello"))
+
+    assert calls == 2
+    assert waits == [3.0]
+    assert result.content == "recovered"
