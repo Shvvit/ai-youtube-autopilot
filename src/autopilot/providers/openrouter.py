@@ -70,7 +70,10 @@ class OpenRouterClient:
         return tuple(dict.fromkeys((primary, *fallbacks)))
 
     async def chat(self, prompt: str, *, system: str | None = None) -> ChatResult:
-        api_key = (self.settings.openrouter_api_key or "").strip()
+        api_key = (
+            self.settings.openrouter_api_key.get_secret_value().strip()
+            if self.settings.openrouter_api_key else ""
+        )
         if not api_key:
             raise OpenRouterNotConfigured(
                 "OPENROUTER_API_KEY is not set; configure it in deployment secrets."
