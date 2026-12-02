@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     uploads_enabled: bool = Field(default=False, alias="AUTOPILOT_UPLOADS_ENABLED")
     require_approval: bool = Field(default=True, alias="AUTOPILOT_REQUIRE_APPROVAL")
     max_daily_uploads: int = Field(default=2, ge=0, le=20, alias="AUTOPILOT_MAX_DAILY_UPLOADS")
+    api_token: str | None = Field(default=None, alias="AUTOPILOT_API_TOKEN")
+    database_path: str = Field(default="data/jobs.sqlite3", alias="AUTOPILOT_DATABASE_PATH")
+    output_dir: str = Field(default="data/jobs", alias="AUTOPILOT_OUTPUT_DIR")
 
     openrouter_api_key: str | None = Field(default=None, alias="OPENROUTER_API_KEY")
     openrouter_base_url: str = Field(default="https://openrouter.ai/api/v1", alias="OPENROUTER_BASE_URL")
