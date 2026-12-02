@@ -26,7 +26,9 @@ class YouTubeAnalyticsReader:
         if not self.settings.youtube_credentials_json:
             raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
-            credentials_data = json.loads(self.settings.youtube_credentials_json)
+            credentials_data = json.loads(
+                self.settings.youtube_credentials_json.get_secret_value()
+            )
             credentials = Credentials.from_authorized_user_info(
                 credentials_data,
                 scopes=[
