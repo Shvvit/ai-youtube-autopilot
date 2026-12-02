@@ -12,7 +12,7 @@ from autopilot.orchestrator import AutopilotOrchestrator
 try:
     from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
     from fastapi.responses import FileResponse, HTMLResponse
-    from pydantic import BaseModel, Field
+    from pydantic import BaseModel
 except ImportError as exc:  # pragma: no cover - optional service extra
     raise RuntimeError("Install the service extra: pip install -e '.[service]'.") from exc
 
