@@ -228,7 +228,12 @@ def create_app(
                 description_lines = ["Sources:", *[
                     url for url in source_urls if isinstance(url, str) and url.startswith(("https://", "http://"))
                 ], "", "Visual credits:", *credit_lines]
-                description = "\n".join(description_lines)[:5000]
+                description = "\n".join(description_lines)
+                if len(description) > 5000:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Source and visual credits exceed YouTube's description limit; review the credits before publishing.",
+                    )
                 result = await asyncio.to_thread(
                     publisher.publish, Path(job.video_path or ""),
                     title=metadata.get("script_title") or job.topic or "YouTube Short",
