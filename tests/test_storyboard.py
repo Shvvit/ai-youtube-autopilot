@@ -23,7 +23,7 @@ def _storyboard(claim):
          "claim_refs": [claim]}
         for i, excerpt in enumerate([
             "Zaczynamy od ważnego pytania.", "Pierwsza ważna informacja. Druga ważna informacja.",
-            "Trzecia ważna informacja. I to jest najważniejszy wniosek."
+            "Trzecia ważna informacja.", "I to jest najważniejszy wniosek."
         ], 1)
     ]}
 
@@ -70,6 +70,6 @@ def test_storyboard_retries_invalid_markdown_wrapped_response():
 
 def test_storyboard_allows_non_factual_scene_without_claim_refs():
     data = _storyboard("Potwierdzony fakt naukowy.")
-    data["scenes"][2]["claim_refs"] = []
+    data["scenes"][3]["claim_refs"] = []
     result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
-    assert result.scenes[2].claim_refs == []
+    assert result.scenes[3].claim_refs == []
