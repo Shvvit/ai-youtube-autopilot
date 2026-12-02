@@ -181,3 +181,28 @@ def test_renderer_rejects_unconfirmed_scene_asset(tmp_path: Path) -> None:
     asset = VisualAsset(image, "https://images.example/scene.jpg", "CC BY", "Creator", False)
     with pytest.raises(RenderError, match="rights"):
         FFmpegRenderer()._validate_asset(asset)
+
+
+def test_edge_tts_rejects_audio_far_shorter_than_script_estimate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str, rate: str) -> None:
+            pass
+
+        async def save(self, path: str) -> None:
+            Path(path).write_bytes(b"x" * 2048)
+
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=FakeCommunicate))
+    monkeypatch.setattr("autopilot.media.voice.shutil.which", lambda _: "/usr/bin/ffprobe")
+    monkeypatch.setattr("autopilot.media.voice.subprocess.run", lambda *a, **k: SimpleNamespace(
+        stdout='{"format":{"duration":"8.0"}}'
+    ))
+    script = SimpleNamespace(
+        hook="Look at this.",
+        narration="This narration should be much longer than eight seconds. " * 8,
+        closing="Tell us what you think.",
+        estimated_seconds=40,
+    )
+    with pytest.raises(VoiceGenerationError, match="much shorter than the script estimate"):
+        asyncio.run(EdgeTTSProvider().synthesize(script, tmp_path))
