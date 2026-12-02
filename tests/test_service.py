@@ -82,12 +82,29 @@ def test_api_rejects_approval_before_job_is_ready(tmp_path: Path):
 def test_publish_disabled_returns_service_unavailable(tmp_path: Path):
     token = "z" * 32
     store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
-    runtime = ServiceRuntime(store, FakeOrchestrator(), tmp_path / "outputs", token)
-    job = store.create(str(tmp_path / "outputs"))
+    output_root = tmp_path / "outputs"
+    output_root.mkdir()
+    runtime = ServiceRuntime(store, FakeOrchestrator(), output_root, token)
+    job = store.create(str(output_root))
     store.transition(job.id, "running")
     video = tmp_path / "short.mp4"
     video.write_bytes(b"mp4")
-    store.transition(job.id, "awaiting_approval", video_path=str(video))
+    manifest = output_root / "production-manifest.json"
+    manifest.write_text(
+        __import__("json").dumps({
+            "visual_assets": [{
+                "rights_confirmed": True,
+                "license": "CC0 1.0",
+                "attribution": "Test creator",
+                "source_url": "https://commons.wikimedia.org/wiki/File:Test.jpg",
+            }]
+        }),
+        encoding="utf-8",
+    )
+    store.transition(
+        job.id, "awaiting_approval", video_path=str(video),
+        metadata={"manifest_path": str(manifest), "source_urls": []},
+    )
     store.transition(job.id, "approved")
     publisher = YouTubePublisher(Settings(), tmp_path / "quota.sqlite3")
     client = TestClient(create_app(runtime, publisher=publisher))
