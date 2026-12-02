@@ -1,4 +1,4 @@
-"""End-to-end topic-to-video orchestration; publishing remains a separate approved action."""
+""""End-to-end topic-to-video orchestration; publishing remains a separate approved action."""
 from __future__ import annotations
 
 import json
@@ -24,8 +24,31 @@ def _report_payload(report: FactCheckReport) -> dict:
         "topic": report.topic,
         "model": report.model,
         "assessments": [item.model_dump(mode="json") for item in report.assessments],
-        "sources": [{"url": page.final_url, "title": page.title} for page in report.sources],
+        "sources": [
+            {
+                "url": page.final_url,
+                "title": page.title,
+                "host": page_url_host(page.final_url),
+                "text_characters": len(page.text),
+            }
+            for page in report.sources
+        ],
         "fetch_errors": list(report.fetch_errors),
+        "citation_rejections": list(report.citation_rejections),
+        "diagnostics": {
+            "fetched_source_count": len(report.sources),
+            "assessment_count": len(report.assessments),
+            "supported_claim_count": sum(
+                item.status == "supported" for item in report.assessments
+            ),
+            "insufficient_claim_count": sum(
+                item.status == "insufficient_evidence" for item in report.assessments
+            ),
+            "valid_citation_count": sum(
+                len(item.citations) for item in report.assessments
+            ),
+            "rejected_citation_count": len(report.citation_rejections),
+        },
     }
 
 
@@ -85,6 +108,8 @@ class AutopilotOrchestrator:
                 "source_count": len(candidate_report.sources),
                 "supported_claim_count": supported_count,
                 "fetch_errors": list(candidate_report.fetch_errors),
+                "citation_rejections": list(candidate_report.citation_rejections),
+                "diagnostics": payload["diagnostics"],
                 "verified": _has_verified_claim(candidate_report),
             })
             (output_dir / f"fact-check-attempt-{index}.json").write_text(
