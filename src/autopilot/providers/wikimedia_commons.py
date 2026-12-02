@@ -50,7 +50,13 @@ class WikimediaCommonsProvider:
             "gsrlimit": limit, "prop": "imageinfo", "iiprop": "url|extmetadata",
         }
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                follow_redirects=False,
+                headers={
+                    "User-Agent": "AIYouTubeAutopilot/0.1 (+https://github.com/Shvvit/ai-youtube-autopilot)"
+                },
+            ) as client:
                 response = await client.get(self.API_URL, params=params)
                 response.raise_for_status()
                 payload = response.json()
@@ -157,7 +163,13 @@ class WikimediaCommonsProvider:
             raise AssetDiscoveryError("Unsupported raster image format.")
         try:
             async with (
-                httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=False) as client,
+                httpx.AsyncClient(
+                    timeout=self.timeout_seconds,
+                    follow_redirects=False,
+                    headers={
+                        "User-Agent": "AIYouTubeAutopilot/0.1 (+https://github.com/Shvvit/ai-youtube-autopilot)"
+                    },
+                ) as client,
                 client.stream("GET", candidate.image_url) as response,
             ):
                 response.raise_for_status()
