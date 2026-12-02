@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -91,7 +92,7 @@ def test_publish_disabled_returns_service_unavailable(tmp_path: Path):
     video.write_bytes(b"mp4")
     manifest = output_root / "production-manifest.json"
     manifest.write_text(
-        __import__("json").dumps({
+        json.dumps({
             "visual_assets": [{
                 "rights_confirmed": True,
                 "license": "CC0 1.0",
@@ -127,7 +128,7 @@ def test_publish_includes_visual_asset_attribution(tmp_path: Path):
     video.write_bytes(b"mp4")
     manifest = output_root / "production-manifest.json"
     manifest.write_text(
-        __import__("json").dumps({
+        json.dumps({
             "visual_assets": [{
                 "rights_confirmed": True,
                 "license": "CC0 1.0",
