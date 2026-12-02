@@ -51,7 +51,7 @@ jobs:
       - name: Setup FFmpeg
         uses: FedericoCarboni/setup-ffmpeg@v3
         with:
-          ffmpeg-version: release
+          ffmpeg-version: 7.1.1
         id: setup-ffmpeg
 
       - name: Verify FFmpeg tools
