@@ -39,6 +39,11 @@ class YouTubePublisher:
             """)
 
     def _service(self):
+        if (
+            not self.settings.youtube_credentials_json
+            or not self.settings.youtube_credentials_json.get_secret_value().strip()
+        ):
+            raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
@@ -47,11 +52,6 @@ class YouTubePublisher:
             raise PublishingError(
                 "Install the optional YouTube dependencies: pip install -e '.[youtube]'."
             ) from exc
-        if (
-            not self.settings.youtube_credentials_json
-            or not self.settings.youtube_credentials_json.get_secret_value().strip()
-        ):
-            raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             credentials = Credentials.from_authorized_user_info(
                 __import__("json").loads(self.settings.youtube_credentials_json.get_secret_value()),
