@@ -53,6 +53,19 @@ def _extract_json(value: str) -> str:
     return cleaned
 
 
+def _normalize_assessment_payload(raw: list[object]) -> list[object]:
+    """Bound verbose explanatory prose without altering claims or evidence."""
+    normalized: list[object] = []
+    for item in raw:
+        if isinstance(item, dict):
+            item = dict(item)
+            explanation = item.get("explanation")
+            if isinstance(explanation, str) and len(explanation) > 700:
+                item["explanation"] = explanation[:697].rstrip() + "..."
+        normalized.append(item)
+    return normalized
+
+
 def _quote_matches(quote: str, text: str) -> bool:
     normalize = lambda s: " ".join(re.sub(r"\s+", " ", s).casefold().split())
     return normalize(quote) in normalize(text)
@@ -186,7 +199,10 @@ class FactCheckAgent:
             raw = payload["assessments"]
             if not isinstance(raw, list) or len(raw) > 8:
                 raise ValueError("assessments must be a JSON array containing at most 8 items")
-            parsed = [ClaimAssessment.model_validate(item) for item in raw]
+            parsed = [
+                ClaimAssessment.model_validate(item)
+                for item in _normalize_assessment_payload(raw)
+            ]
         except (json.JSONDecodeError, ValidationError, KeyError, TypeError, ValueError) as exc:
             reason = f"{type(exc).__name__}: {exc}"
             preview = " ".join(result.content.split())[:300]
