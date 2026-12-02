@@ -88,7 +88,13 @@ class ScriptAgent:
 
         system = (
             "You write accurate, engaging YouTube Shorts scripts. Use only the supplied "
-            "supported claims; do not add outside facts, numbers, dates, names, or causal claims. "
+            "supported claims; do not add outside facts, numbers, dates, names, procedures, "
+            "safety assurances, or causal claims. Every factual statement in the title, hook, "
+            "narration, and closing must be directly entailed by at least one supplied supported "
+            "claim. Do not turn a general data-breach source into instructions for checking a "
+            "password, account, or service unless that exact procedure is supported. If the "
+            "evidence does not support the proposed topic or its central promise, say so by "
+            "returning no script rather than filling gaps with assumptions. "
             "Keep the hook honest, narration natural, and target 30–60 seconds. Return exactly "
             "one JSON object, with no markdown or surrounding prose, matching this shape: "
             '{"title":"...","hook":"...","narration":"...","closing":"...",'
