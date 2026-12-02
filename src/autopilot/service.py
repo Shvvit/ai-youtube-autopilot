@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -188,10 +189,44 @@ def create_app(
                     raise HTTPException(status_code=404, detail="Job not found.")
                 if job.status != "approved":
                     raise HTTPException(status_code=409, detail="Approve this job before publishing.")
+                metadata = job.metadata or {}
+                manifest_value = metadata.get("manifest_path")
+                if not isinstance(manifest_value, str) or not manifest_value:
+                    raise HTTPException(status_code=409, detail="A production manifest is required before publishing.")
+                manifest_path = Path(manifest_value).resolve()
+                if (
+                    not manifest_path.is_relative_to(runtime.output_root.resolve())
+                    or not manifest_path.is_file()
+                ):
+                    raise HTTPException(status_code=409, detail="The production manifest is unavailable.")
+                try:
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as exc:
+                    raise HTTPException(status_code=409, detail="The production manifest is invalid.") from exc
+                visual_assets = manifest.get("visual_assets", []) if isinstance(manifest, dict) else []
+                if not isinstance(visual_assets, list) or not visual_assets:
+                    raise HTTPException(status_code=409, detail="Visual asset credits are required before publishing.")
+                credit_lines = []
+                for asset in visual_assets:
+                    if not isinstance(asset, dict):
+                        raise HTTPException(status_code=409, detail="A visual asset credit is invalid.")
+                    attribution = asset.get("attribution")
+                    license_name = asset.get("license")
+                    source_url = asset.get("source_url")
+                    if not all(isinstance(value, str) and value.strip() for value in (attribution, license_name, source_url)):
+                        raise HTTPException(status_code=409, detail="A visual asset is missing its attribution or license.")
+                    credit_lines.append(f"{attribution} — {license_name} — {source_url}")
+                source_urls = metadata.get("source_urls", [])
+                if not isinstance(source_urls, list):
+                    source_urls = []
+                description_lines = ["Sources:", *[
+                    url for url in source_urls if isinstance(url, str) and url.startswith(("https://", "http://"))
+                ], "", "Visual credits:", *credit_lines]
+                description = "\n".join(description_lines)[:5000]
                 result = await asyncio.to_thread(
                     publisher.publish, Path(job.video_path or ""),
-                    title=(job.metadata or {}).get("script_title") or job.topic or "YouTube Short",
-                    description=("Sources:\n" + "\n".join((job.metadata or {}).get("source_urls", [])))[:5000],
+                    title=metadata.get("script_title") or job.topic or "YouTube Short",
+                    description=description,
                     approved=bool(job.approved_at), privacy_status="private",
                 )
                 updated = runtime.store.transition(
