@@ -54,7 +54,7 @@ jobs:
       - name: Setup FFmpeg
         uses: FedericoCarboni/setup-ffmpeg@v3
         with:
-          ffmpeg-version: "7.1.1"
+          ffmpeg-version: release
           linking-type: static
         id: setup-ffmpeg
 
