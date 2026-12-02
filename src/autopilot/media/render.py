@@ -70,7 +70,7 @@ class FFmpegRenderer:
         *,
         background: VisualAsset | None = None,
         scene_assets: list[VisualAsset | None] | None = None,
-        duration_seconds: int = 45,
+        duration_seconds: float = 45,
         title: str = "AI YouTube Autopilot",
     ) -> RenderArtifact:
         if background is not None and scene_assets is not None:
@@ -148,7 +148,8 @@ class FFmpegRenderer:
         command += [
             "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
             "-r", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-            "-t", str(duration_seconds), "-shortest", "-movflags", "+faststart",
+            "-af", f"apad=whole_dur={duration_seconds:.3f}",
+            "-t", f"{duration_seconds:.3f}", "-movflags", "+faststart",
             "-metadata", f"title={title[:100]}", str(output_path),
         ]
         try:
