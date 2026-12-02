@@ -108,7 +108,6 @@ class GoogleNewsRSSProvider:
                         last_error = exc
                         status = exc.response.status_code
                         if status != 429 and status < 500:
-                            failures.append(f"{urlparse(feed_url).netloc}: HTTP {status}")
                             break
                     except (httpx.RequestError, ElementTree.ParseError) as exc:
                         last_error = exc
@@ -117,9 +116,11 @@ class GoogleNewsRSSProvider:
 
                 if root is None:
                     if last_error is not None:
-                        failures.append(
-                            f"{urlparse(feed_url).netloc}: {type(last_error).__name__}"
-                        )
+                        if isinstance(last_error, httpx.HTTPStatusError):
+                            detail = f"HTTP {last_error.response.status_code}"
+                        else:
+                            detail = type(last_error).__name__
+                        failures.append(f"{urlparse(feed_url).netloc}: {detail}")
                     continue
 
                 channel = root.find("channel")
