@@ -213,8 +213,14 @@ def create_app(
                     attribution = asset.get("attribution")
                     license_name = asset.get("license")
                     source_url = asset.get("source_url")
-                    if not all(isinstance(value, str) and value.strip() for value in (attribution, license_name, source_url)):
-                        raise HTTPException(status_code=409, detail="A visual asset is missing its attribution or license.")
+                    if (
+                        not all(isinstance(value, str) and value.strip() for value in (attribution, license_name, source_url))
+                        or asset.get("rights_confirmed") is not True
+                        or not source_url.startswith("https://")
+                    ):
+                        raise HTTPException(status_code=409, detail="A visual asset is missing confirmed rights, attribution, or license metadata.")
+                    attribution = " ".join(attribution.split())
+                    license_name = " ".join(license_name.split())
                     credit_lines.append(f"{attribution} — {license_name} — {source_url}")
                 source_urls = metadata.get("source_urls", [])
                 if not isinstance(source_urls, list):
