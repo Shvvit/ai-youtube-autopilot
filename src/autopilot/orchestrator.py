@@ -73,7 +73,11 @@ class AutopilotOrchestrator:
     def __init__(
         self, topic_agent: TopicIdeaAgent, research_agent: ResearchAgent,
         fact_checker: FactCheckAgent, production: ProductionPipeline,
+        *, max_fact_check_candidates: int = 1,
     ) -> None:
+        if max_fact_check_candidates < 1:
+            raise ValueError("max_fact_check_candidates must be at least 1")
+        self.max_fact_check_candidates = max_fact_check_candidates
         self.topic_agent = topic_agent
         self.research_agent = research_agent
         self.fact_checker = fact_checker
@@ -115,7 +119,7 @@ class AutopilotOrchestrator:
         report = None
         # A weakly sourced top topic should not prevent a better-supported idea
         # from being used. Bound retries to keep free-tier usage predictable.
-        for index, candidate in enumerate(candidates[:1], start=1):
+        for index, candidate in enumerate(candidates[:self.max_fact_check_candidates], start=1):
             try:
                 candidate_report = await self.fact_checker.check(candidate)
             except (OpenRouterError, ValueError) as exc:
