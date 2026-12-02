@@ -130,7 +130,10 @@ class FFmpegRenderer:
                 label = f"scene{index}"
                 filters.append(
                     f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                    f"crop=1080:1920,fps=30,setsar=1,trim=duration={scene_duration:.3f},"
+                    "crop=1080:1920,setsar=1,"
+                    "zoompan=z='min(zoom+0.0008,1.12)':"
+                    "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                    f"d=1:s=1080x1920:fps=30,trim=duration={scene_duration:.3f},"
                     f"setpts=PTS-STARTPTS[{label}]"
                 )
                 video_labels.append(f"[{label}]")
