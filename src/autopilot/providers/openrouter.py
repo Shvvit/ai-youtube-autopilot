@@ -44,7 +44,7 @@ class OpenRouterClient:
         settings: Settings,
         timeout_seconds: float = 45.0,
         *,
-        max_attempts: int = 3,
+        max_attempts: int = 1,
     ) -> None:
         if max_attempts < 1 or max_attempts > 5:
             raise ValueError("max_attempts must be between 1 and 5")
@@ -103,7 +103,15 @@ class OpenRouterClient:
                         data = response.json()
                 except httpx.HTTPStatusError as exc:
                     status = exc.response.status_code
-                    retryable = status == 429 or status in {500, 502, 503, 504}
+                    # A 429 is usually an account-wide free-tier quota/rate limit.
+                    # Rotating through every free model only burns more requests and
+                    # cannot bypass the shared daily quota, so stop immediately.
+                    if status == 429:
+                        raise OpenRouterError(
+                            "OpenRouter returned HTTP 429: free-tier request limit reached "
+                            "or provider rate limit active. Stopped without trying other models."
+                        ) from exc
+                    retryable = status in {500, 502, 503, 504}
                     last_error = OpenRouterError(
                         f"OpenRouter returned HTTP {status} for model {model}."
                     )
