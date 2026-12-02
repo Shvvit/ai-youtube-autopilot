@@ -69,7 +69,8 @@ class EdgeTTSProvider:
                 raise VoiceGenerationError("Speech service returned an empty or invalid audio file.")
             if shutil.which("ffprobe") is None:
                 raise VoiceGenerationError("ffprobe is required to measure the generated narration.")
-            probe = subprocess.run(
+            probe = await asyncio.to_thread(
+                subprocess.run,
                 ["ffprobe", "-v", "error", "-show_entries", "format=duration",
                  "-of", "json", str(audio_path)],
                 check=True, capture_output=True, text=True, timeout=30, shell=False,
