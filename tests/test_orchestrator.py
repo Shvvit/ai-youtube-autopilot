@@ -36,7 +36,9 @@ class FakeResearch:
     def __init__(self, with_articles=True):
         self.with_articles = with_articles
 
-    async def research(self, topics):
+    async def research(self, topics, *, language="pl", country="PL"):
+        self.language = language
+        self.country = country
         if not self.with_articles:
             return [ResearchedTopic(topics[0], (), 0, topics[0].score)]
         results = []
@@ -156,3 +158,14 @@ def test_orchestrator_continues_after_transient_model_failure(tmp_path: Path):
     attempts = json.loads((tmp_path / "job" / "fact-check-attempts.json").read_text())
     assert attempts[0]["error"].startswith("OpenRouterError:")
     assert attempts[1]["verified"] is True
+
+
+def test_orchestrator_uses_english_research_for_english_shorts(tmp_path: Path):
+    research = FakeResearch()
+    runner = AutopilotOrchestrator(
+        FakeTopics(), research, FakeFactChecker(), FakeProduction()
+    )
+    asyncio.run(runner.run(tmp_path / "english-job", language="English"))
+
+    assert research.language == "en"
+    assert research.country == "US"
