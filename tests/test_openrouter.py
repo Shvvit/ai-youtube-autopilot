@@ -130,26 +130,16 @@ def test_openrouter_fails_after_bounded_empty_responses(monkeypatch: pytest.Monk
 
 
 
-def test_openrouter_retries_rate_limit_then_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_openrouter_stops_immediately_on_account_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     import httpx
 
     calls = 0
-    waits: list[float] = []
 
     class FakeResponse:
-        def __init__(self, limited: bool) -> None:
-            self.limited = limited
-            self.status_code = 429
-            self.headers = {"Retry-After": "3"}
-
         def raise_for_status(self) -> None:
-            if self.limited:
-                request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
-                response = httpx.Response(429, request=request, headers=self.headers)
-                raise httpx.HTTPStatusError("rate limited", request=request, response=response)
-
-        def json(self) -> dict[str, object]:
-            return {"choices": [{"message": {"content": "recovered"}}], "model": "test-model"}
+            request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+            response = httpx.Response(429, request=request, headers={"Retry-After": "3"})
+            raise httpx.HTTPStatusError("rate limited", request=request, response=response)
 
     class FakeAsyncClient:
         def __init__(self, *, timeout: float) -> None:
@@ -164,72 +154,11 @@ def test_openrouter_retries_rate_limit_then_succeeds(monkeypatch: pytest.MonkeyP
         async def post(self, url: str, *, headers: dict[str, str], json: dict[str, object]):
             nonlocal calls
             calls += 1
-            return FakeResponse(limited=calls == 1)
-
-    async def record_wait(seconds: float) -> None:
-        waits.append(seconds)
+            return FakeResponse()
 
     monkeypatch.setattr("autopilot.providers.openrouter.httpx.AsyncClient", FakeAsyncClient)
-    monkeypatch.setattr("autopilot.providers.openrouter.asyncio.sleep", record_wait)
     settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
-    result = asyncio.run(OpenRouterClient(settings, max_attempts=2).chat("hello"))
+    with pytest.raises(Exception, match="Stopped without trying other models"):
+        asyncio.run(OpenRouterClient(settings, max_attempts=3).chat("hello"))
 
-    assert calls == 2
-    assert waits == [3.0]
-    assert result.content == "recovered"
-
-
-def test_openrouter_falls_back_to_next_free_model_after_429(monkeypatch: pytest.MonkeyPatch) -> None:
-    import httpx
-
-    seen_models: list[str] = []
-
-    class FakeResponse:
-        def __init__(self, limited: bool, model: str) -> None:
-            self.limited = limited
-            self.model = model
-
-        def raise_for_status(self) -> None:
-            if self.limited:
-                request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
-                response = httpx.Response(429, request=request)
-                raise httpx.HTTPStatusError("rate limited", request=request, response=response)
-
-        def json(self) -> dict[str, object]:
-            return {
-                "choices": [{"message": {"content": "fallback worked"}}],
-                "model": self.model,
-            }
-
-    class FakeAsyncClient:
-        def __init__(self, *, timeout: float) -> None:
-            self.timeout = timeout
-
-        async def __aenter__(self) -> Self:
-            return self
-
-        async def __aexit__(self, *args: object) -> None:
-            return None
-
-        async def post(self, url: str, *, headers: dict[str, str], json: dict[str, object]):
-            model = str(json["model"])
-            seen_models.append(model)
-            return FakeResponse(
-                limited=model == "openrouter/free",
-                model=model,
-            )
-
-    async def no_wait(seconds: float) -> None:
-        return None
-
-    monkeypatch.setattr("autopilot.providers.openrouter.httpx.AsyncClient", FakeAsyncClient)
-    monkeypatch.setattr("autopilot.providers.openrouter.asyncio.sleep", no_wait)
-    settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
-    result = asyncio.run(OpenRouterClient(settings, max_attempts=1).chat("hello"))
-
-    assert seen_models == [
-        "openrouter/free",
-        "baidu/ernie-5.5-flash-preview:free",
-    ]
-    assert result.content == "fallback worked"
-    assert result.model == "baidu/ernie-5.5-flash-preview:free"
+    assert calls == 1
