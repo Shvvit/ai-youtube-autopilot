@@ -128,7 +128,7 @@ class OpenRouterClient:
                         f"OpenRouter network error ({type(exc).__name__}) for model {model}."
                     )
                     break
-                except ValueError as exc:
+                except ValueError:
                     last_error = OpenRouterError("OpenRouter returned invalid JSON.")
                     break
 
