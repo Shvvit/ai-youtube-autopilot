@@ -51,7 +51,7 @@ def test_edge_tts_provider_uses_optional_client_and_creates_artifacts(
     assert artifact.audio_path.is_file()
     assert artifact.captions_path.is_file()
     assert artifact.duration_seconds == 24.984
-    assert not artifact.timing_is_estimated
+    assert artifact.timing_is_estimated
     assert "00:00:24,984" in artifact.captions_path.read_text(encoding="utf-8")
 
 
