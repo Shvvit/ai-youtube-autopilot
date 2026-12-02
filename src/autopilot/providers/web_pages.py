@@ -82,8 +82,9 @@ def _validate_url(url: str) -> str:
         raise PageFetchError("Only absolute HTTP(S) source URLs are allowed.")
     if parts.username is not None or parts.password is not None:
         raise PageFetchError("URLs containing credentials are not allowed.")
-    if port not in {None, 80, 443}:
-        raise PageFetchError("Non-standard URL ports are not allowed.")
+    allowed_ports = {None, 80} if parts.scheme == "http" else {None, 443}
+    if port not in allowed_ports:
+        raise PageFetchError("URL port does not match its HTTP(S) scheme.")
     host = parts.hostname.rstrip(".").lower()
     if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
         raise PageFetchError("Localhost sources are not allowed.")
