@@ -73,3 +73,9 @@ def test_storyboard_allows_non_factual_scene_without_claim_refs():
     data["scenes"][3]["claim_refs"] = []
     result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
     assert result.scenes[3].claim_refs == []
+
+def test_storyboard_rejects_missing_refs_on_non_closing_scene():
+    data = _storyboard("Potwierdzony fakt naukowy.")
+    data["scenes"][1]["claim_refs"] = []
+    with pytest.raises(ValueError, match="Only the final scene may omit claim_refs"):
+        asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
