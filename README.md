@@ -30,8 +30,9 @@ seven-day Actions artifact.
 3. Select Polish or English and start the run.
 4. When it finishes, open the run and download the `youtube-short-...` artifact.
 
-The workflow also runs daily at 16:00 UTC. It uses `openrouter/free`, has no paid-model
-fallback, and never uploads to YouTube. Free model availability and rate limits can change.
+Scheduled production is currently paused to protect the free API quota. Manual runs remain
+available when the owner explicitly starts them. The workflow uses `openrouter/free`, blocks
+paid-model IDs, and never uploads to YouTube. Free model availability and rate limits can change.
 GitHub Actions is an ephemeral job runner, not a permanently hosted dashboard: files and
 SQLite state on the runner disappear after the run except for the uploaded artifact.
 
