@@ -25,7 +25,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       OPENROUTER_MODEL: openrouter/free
       AUTOPILOT_ENV: production
       AUTOPILOT_LOG_LEVEL: INFO
@@ -33,7 +32,6 @@ jobs:
       AUTOPILOT_REQUIRE_APPROVAL: "true"
       AUTOPILOT_DATABASE_PATH: data/jobs.sqlite3
       AUTOPILOT_OUTPUT_DIR: data/jobs
-      AUTOPILOT_API_TOKEN: ${{ secrets.AUTOPILOT_API_TOKEN }}
       SHORT_LANGUAGE: ${{ inputs.language || 'Polish' }}
 
     steps:
@@ -42,6 +40,8 @@ jobs:
 
       - name: Validate required secret
         shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then
             echo "::error::Add OPENROUTER_API_KEY in Settings > Secrets and variables > Actions."
@@ -73,19 +73,27 @@ jobs:
         run: python -m pip install --upgrade pip && python -m pip install -e ".[service,voice]"
 
       - name: Create temporary API token
+        id: api-token
         shell: bash
+        env:
+          AUTOPILOT_API_TOKEN: ${{ secrets.AUTOPILOT_API_TOKEN }}
         run: |
-          if [ -z "$AUTOPILOT_API_TOKEN" ]; then
-            AUTOPILOT_API_TOKEN="$(openssl rand -hex 32)"
-            echo "::add-mask::$AUTOPILOT_API_TOKEN"
-            echo "AUTOPILOT_API_TOKEN=$AUTOPILOT_API_TOKEN" >> "$GITHUB_ENV"
-          elif [ "${#AUTOPILOT_API_TOKEN}" -lt 24 ]; then
+          set -Eeuo pipefail
+          token="$AUTOPILOT_API_TOKEN"
+          if [ -z "$token" ]; then
+            token="$(openssl rand -hex 32)"
+          elif [ "${#token}" -lt 24 ]; then
             echo "::error::AUTOPILOT_API_TOKEN must contain at least 24 characters."
             exit 1
           fi
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
 
       - name: Run one cloud production job
         shell: bash
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AUTOPILOT_API_TOKEN: ${{ steps.api-token.outputs.token }}
         run: |
           mkdir -p data/jobs artifacts
           nohup autopilot-api > /tmp/autopilot-api.log 2>&1 < /dev/null &
@@ -144,10 +152,23 @@ jobs:
                   destination = Path("artifacts/short.mp4")
                   shutil.copy2(video_path, destination)
                   job_dir = Path(os.environ["AUTOPILOT_OUTPUT_DIR"]) / job_id
-                  for name in ("topics.json", "research.json", "fact-check.json"):
+                  for name in (
+                      "topics.json", "research.json", "fact-check.json",
+                      "fact-check-attempts.json",
+                  ):
                       source = job_dir / name
                       if source.is_file():
                           shutil.copy2(source, Path("artifacts") / name)
+                  production_dir = job_dir / "production"
+                  for relative in (
+                      "script.json", "storyboard.json",
+                      "render/production-manifest.json",
+                      "voice/captions.srt",
+                  ):
+                      source = production_dir / relative
+                      if source.is_file():
+                          destination = Path("artifacts") / relative.replace("/", "-")
+                          shutil.copy2(source, destination)
                   (Path("artifacts") / "job.json").write_text(
                       json.dumps(job, ensure_ascii=False, indent=2),
                       encoding="utf-8",
