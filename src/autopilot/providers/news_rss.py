@@ -89,6 +89,7 @@ class GoogleNewsRSSProvider:
             }))
 
         failures: list[str] = []
+        discovered: list[NewsArticle] = []
         async with httpx.AsyncClient(
             timeout=self.timeout_seconds,
             transport=self.transport,
@@ -131,16 +132,42 @@ class GoogleNewsRSSProvider:
                     failures.append(f"{urlparse(feed_url).netloc}: RSS channel missing")
                     continue
 
-                articles = _parse_articles(channel, limit)
-                if articles:
-                    return articles
+                discovered.extend(_parse_articles(channel, limit))
 
         if failures and len(failures) == len(feeds):
             raise NewsSearchError(
                 f"News RSS providers failed for query {query[:100]!r}: "
                 + "; ".join(failures)
             )
-        return []
+        return _prioritize_source_diversity(discovered, limit)
+
+
+def _prioritize_source_diversity(
+    articles: list[NewsArticle], limit: int
+) -> list[NewsArticle]:
+    """Merge provider results while preferring distinct publisher hosts."""
+    unique: list[NewsArticle] = []
+    seen_urls: set[str] = set()
+    for article in articles:
+        if article.url not in seen_urls:
+            seen_urls.add(article.url)
+            unique.append(article)
+
+    selected: list[NewsArticle] = []
+    seen_hosts: set[str] = set()
+    for article in unique:
+        host = (urlparse(article.url).hostname or "").lower()
+        if host and host not in seen_hosts:
+            selected.append(article)
+            seen_hosts.add(host)
+            if len(selected) >= limit:
+                return selected
+    for article in unique:
+        if article not in selected:
+            selected.append(article)
+            if len(selected) >= limit:
+                break
+    return selected
 
 
 def _parse_articles(channel: ElementTree.Element, limit: int) -> list[NewsArticle]:
