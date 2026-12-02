@@ -9,6 +9,7 @@ from autopilot.agents.fact_check import FactCheckAgent, FactCheckReport, page_ur
 from autopilot.agents.research import ResearchAgent
 from autopilot.agents.topics import TopicIdeaAgent
 from autopilot.media.pipeline import ProductionPipeline
+from autopilot.providers.openrouter import OpenRouterError
 
 
 class NoResearchCandidates(RuntimeError):
@@ -114,8 +115,36 @@ class AutopilotOrchestrator:
         report = None
         # A weakly sourced top topic should not prevent a better-supported idea
         # from being used. Bound retries to keep free-tier usage predictable.
-        for index, candidate in enumerate(candidates[:3], start=1):
-            candidate_report = await self.fact_checker.check(candidate)
+        for index, candidate in enumerate(candidates[:5], start=1):
+            try:
+                candidate_report = await self.fact_checker.check(candidate)
+            except (OpenRouterError, ValueError) as exc:
+                # Free-model routing can return transient empty or malformed
+                # completions. Record the failure and try another researched
+                # topic rather than aborting the whole production run.
+                attempts.append({
+                    "attempt": index,
+                    "topic": candidate.candidate.idea.title,
+                    "source_count": 0,
+                    "supported_claim_count": 0,
+                    "fetch_errors": [],
+                    "citation_rejections": [],
+                    "verified": False,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+                (output_dir / f"fact-check-attempt-{index}.json").write_text(
+                    json.dumps({
+                        "topic": candidate.candidate.idea.title,
+                        "model": "request-failed",
+                        "assessments": [],
+                        "sources": [],
+                        "fetch_errors": [],
+                        "citation_rejections": [],
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+                continue
             payload = _report_payload(candidate_report)
             supported_count = sum(item.status == "supported" for item in candidate_report.assessments)
             attempts.append({
