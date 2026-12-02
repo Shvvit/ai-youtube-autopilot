@@ -47,7 +47,7 @@ def test_google_news_rss_retries_temporary_server_errors() -> None:
     )
     articles = asyncio.run(provider.search("test"))
 
-    assert calls == 2
+    assert calls == 3
     assert len(articles) == 1
 
 
@@ -109,6 +109,25 @@ def test_google_news_empty_feed_falls_back_to_bing_and_unwraps_publisher_url() -
     assert articles[0].title == "Wiadomość z Bing"
     assert articles[0].url == "https://publisher.example/article"
     assert articles[0].source == "publisher.example"
+
+
+def test_google_results_are_merged_with_bing_for_publisher_diversity() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "news.google.com":
+            return httpx.Response(200, content=RSS)
+        bing_rss = RSS.decode().replace(
+            "https://example.com/story", "https://second.example/story"
+        ).replace("Example News", "Second News")
+        return httpx.Response(200, content=bing_rss.encode())
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler), max_attempts=1, retry_delay_seconds=0
+    )
+    articles = asyncio.run(provider.search("sztuczna inteligencja", limit=5))
+
+    assert {article.url for article in articles} == {
+        "https://example.com/story", "https://second.example/story"
+    }
 
 
 def test_custom_feed_does_not_call_default_fallback() -> None:
