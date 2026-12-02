@@ -56,3 +56,20 @@ def test_commons_license_allowlist_excludes_noncommercial_and_no_derivatives():
     assert not allowed("CC BY-NC 4.0")
     assert not allowed("CC BY-ND 4.0")
     assert not allowed("All rights reserved")
+
+
+def test_commons_search_rejects_malformed_json_shape(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self):
+            return ["unexpected", "list"]
+
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def get(self, *args, **kwargs): return Response()
+
+    monkeypatch.setattr("autopilot.providers.wikimedia_commons.httpx.AsyncClient", Client)
+    with pytest.raises(AssetDiscoveryError, match="invalid JSON object"):
+        asyncio.run(WikimediaCommonsProvider().search("test"))
