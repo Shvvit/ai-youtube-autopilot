@@ -11,7 +11,9 @@ never be committed.
 - `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`: optional attribution headers.
 
 Only `openrouter/free` or model IDs ending in `:free` are accepted. Paid model IDs are
-blocked before a request is sent. Availability and free-tier quotas can change.
+blocked before a request is sent. Each model request tries at most three free model IDs, and
+an HTTP 429 stops immediately without rotating providers. Availability and free-tier quotas
+can change.
 
 ## Remote service
 
