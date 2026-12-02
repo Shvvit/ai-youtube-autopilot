@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from typing import Self
 
 from autopilot.config import Settings
 from autopilot.providers.openrouter import OpenRouterClient, OpenRouterNotConfigured
@@ -28,7 +29,7 @@ def test_openrouter_trims_whitespace_from_api_key(monkeypatch: pytest.MonkeyPatc
         def __init__(self, *, timeout: float) -> None:
             self.timeout = timeout
 
-        async def __aenter__(self) -> "FakeAsyncClient":
+        async def __aenter__(self) -> Self:
             return self
 
         async def __aexit__(self, *args: object) -> None:
