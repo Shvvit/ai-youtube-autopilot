@@ -10,7 +10,7 @@ from autopilot.jobs import JobTransitionError, SQLiteJobStore
 from autopilot.orchestrator import AutopilotOrchestrator
 
 try:
-    from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+    from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
     from fastapi.responses import FileResponse, HTMLResponse
     from pydantic import BaseModel
 except ImportError as exc:  # pragma: no cover - optional service extra
@@ -70,7 +70,10 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/api/jobs")
-    async def list_jobs(authorization: str | None = Header(default=None), limit: int = 50):
+    async def list_jobs(
+        authorization: str | None = Header(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+    ):
         runtime.authenticate(authorization)
         return [job.__dict__ for job in runtime.store.list(limit)]
 
@@ -80,6 +83,12 @@ def create_app(
         authorization: str | None = Header(default=None),
     ):
         runtime.authenticate(authorization)
+        active_statuses = {"queued", "running", "awaiting_approval", "approved"}
+        if any(job.status in active_statuses for job in runtime.store.list(200)):
+            raise HTTPException(
+                status_code=409,
+                detail="A previous Short is still active or awaiting review. Finish or reject it before creating another.",
+            )
         job = runtime.store.create(str(runtime.output_root), metadata={"language": request.language})
         background.add_task(execute_job, job.id, request.language)
         return job.__dict__
