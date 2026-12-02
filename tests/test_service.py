@@ -115,3 +115,56 @@ def test_publish_disabled_returns_service_unavailable(tmp_path: Path):
     )
     assert response.status_code == 503
     assert "disabled" in response.json()["detail"].lower()
+
+
+def test_publish_includes_visual_asset_attribution(tmp_path: Path):
+    token = "p" * 32
+    output_root = tmp_path / "outputs"
+    output_root.mkdir()
+    store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    runtime = ServiceRuntime(store, FakeOrchestrator(), output_root, token)
+    video = output_root / "short.mp4"
+    video.write_bytes(b"mp4")
+    manifest = output_root / "production-manifest.json"
+    manifest.write_text(
+        __import__("json").dumps({
+            "visual_assets": [{
+                "rights_confirmed": True,
+                "license": "CC0 1.0",
+                "attribution": "Test Creator",
+                "source_url": "https://commons.wikimedia.org/wiki/File:Test.jpg",
+            }]
+        }),
+        encoding="utf-8",
+    )
+    job = store.create(str(output_root))
+    store.transition(job.id, "running")
+    store.transition(
+        job.id, "awaiting_approval", video_path=str(video),
+        metadata={
+            "manifest_path": str(manifest),
+            "source_urls": ["https://publisher.example/article"],
+            "script_title": "Test Short",
+        },
+    )
+    store.transition(job.id, "approved")
+
+    class CapturePublisher:
+        description = ""
+
+        def publish(self, video_path, *, title, description, approved, privacy_status):
+            self.description = description
+            return type("Result", (), {"video_id": "video123"})()
+
+    publisher = CapturePublisher()
+    client = TestClient(create_app(runtime, publisher=publisher))
+    response = client.post(
+        "/api/jobs/" + job.id + "/publish",
+        headers={"Authorization": "Bearer " + token},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "published"
+    assert "publisher.example/article" in publisher.description
+    assert "Test Creator — CC0 1.0" in publisher.description
+    assert "commons.wikimedia.org/wiki/File:Test.jpg" in publisher.description
