@@ -2,8 +2,8 @@
 
 The storyboard agent converts a validated Short script into 3–8 ordered scenes. Every scene
 must quote a contiguous narration excerpt verbatim and reference a claim already present in
-the script's verified citation list. This prevents the storyboard model from silently adding
-new factual claims.
+the script's verified citation list. Only the final scene may omit claim references, and then
+only when it exactly matches the script's non-factual closing call-to-action.
 
 The FFprobe quality checker inspects the rendered MP4 on the remote worker. It requires both
 audio and video streams, 1080×1920 dimensions, a duration within the configured range, and
