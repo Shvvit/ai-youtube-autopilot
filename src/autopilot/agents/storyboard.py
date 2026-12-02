@@ -31,7 +31,7 @@ class StoryboardAgent:
         """Normalize harmless model formatting differences without accepting paraphrases."""
         return " ".join(value.casefold().split())
 
-    def __init__(self, client: OpenRouterClient, *, max_attempts: int = 3) -> None:
+    def __init__(self, client: OpenRouterClient, *, max_attempts: int = 1) -> None:
         if not 1 <= max_attempts <= 4:
             raise ValueError("max_attempts must be between 1 and 4")
         self.client = client
