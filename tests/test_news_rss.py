@@ -75,3 +75,57 @@ def test_google_news_rss_reports_permanent_http_errors_without_retry() -> None:
         raise AssertionError("Expected NewsSearchError")
 
     assert calls == 1
+
+
+def test_google_news_empty_feed_falls_back_to_bing_and_unwraps_publisher_url() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host or "")
+        if request.url.host == "news.google.com":
+            return httpx.Response(
+                200,
+                content=b'<rss version="2.0"><channel><title>Empty</title></channel></rss>',
+            )
+        bing_rss = """<?xml version="1.0"?>
+        <rss version="2.0"><channel><title>Bing</title>
+        <item>
+          <title>Wiadomość z Bing</title>
+          <link>https://www.bing.com/news/apiclick.aspx?ref=1&amp;url=https%3A%2F%2Fpublisher.example%2Farticle</link>
+          <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+          <description>Opis z Bing</description>
+        </item></channel></rss>"""
+        return httpx.Response(200, content=bing_rss.encode())
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler),
+        max_attempts=1,
+        retry_delay_seconds=0,
+    )
+    articles = asyncio.run(provider.search("sztuczna inteligencja"))
+
+    assert calls == ["news.google.com", "www.bing.com"]
+    assert len(articles) == 1
+    assert articles[0].title == "Wiadomość z Bing"
+    assert articles[0].url == "https://publisher.example/article"
+    assert articles[0].source == "publisher.example"
+
+
+def test_custom_feed_does_not_call_default_fallback() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host or "")
+        return httpx.Response(
+            200,
+            content=b'<rss version="2.0"><channel><title>Empty</title></channel></rss>',
+        )
+
+    provider = GoogleNewsRSSProvider(
+        base_url="https://rss.example/search",
+        transport=httpx.MockTransport(handler),
+        max_attempts=1,
+        retry_delay_seconds=0,
+    )
+    assert asyncio.run(provider.search("test")) == []
+    assert calls == ["rss.example"]
