@@ -20,7 +20,7 @@ Status legend: [x] implemented in the repository; [ ] advanced improvements or d
 - [x] JSON production artifacts for topics, research, fact-check, script and storyboard.
 
 ## Phase 2 — media production
-- [x] Optional Polish TTS and estimated SRT captions.
+- [x] Optional Polish/English TTS and estimated SRT captions.
 - [x] Wikimedia Commons discovery with CC0/public-domain-only automatic selection.
 - [x] Rights metadata and attribution in the production manifest; other licenses are not auto-selected.
 - [x] Multi-scene 1080×1920 / 30 fps FFmpeg rendering.
