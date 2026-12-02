@@ -86,12 +86,28 @@ class AutopilotOrchestrator:
                         for item in topics], ensure_ascii=False, indent=2), encoding="utf-8"
         )
         researched = await self.research_agent.research(topics)
+        research_attempts = [
+            {
+                "topic": item.candidate.idea.title,
+                "article_count": len(item.articles),
+                "search_error": item.search_error,
+            }
+            for item in researched
+        ]
+        (output_dir / "research-attempts.json").write_text(
+            json.dumps(research_attempts, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         if not researched:
             raise NoResearchCandidates("Research returned no candidates; job paused.")
 
         candidates = [item for item in researched if item.articles]
         if not candidates:
-            raise NoResearchCandidates("No candidate had retrievable news articles; job paused.")
+            errors = [item.search_error for item in researched if item.search_error]
+            detail = "; ".join(errors[:3]) or "RSS returned no articles."
+            raise NoResearchCandidates(
+                f"No candidate had retrievable news articles after {len(researched)} "
+                f"topic searches; {detail} See research-attempts.json."
+            )
 
         attempts: list[dict] = []
         selected = None
