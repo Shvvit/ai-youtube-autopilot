@@ -120,13 +120,16 @@ class StoryboardAgent:
                                 "Only the final scene may omit claim_refs, and it must be "
                                 "the exact non-factual closing call-to-action."
                             )
-                if not source or not all(
-                    " ".join(scene.narration.casefold().split()) in source
-                    for scene in scenes
-                ):
-                    raise ValueError(
-                        "Every scene narration must be an exact excerpt of the script."
-                    )
+                cursor = 0
+                for scene in scenes:
+                    excerpt = " ".join(scene.narration.casefold().split())
+                    position = source.find(excerpt, cursor)
+                    if not excerpt or position < 0:
+                        raise ValueError(
+                            "Scene narration must be an exact, non-overlapping excerpt "
+                            "in the original script order."
+                        )
+                    cursor = position + len(excerpt)
                 return storyboard
             except (json.JSONDecodeError, ValidationError, ValueError) as exc:
                 last_error = str(exc)[:1200]
