@@ -63,8 +63,16 @@ class OpenRouterClient:
                 data = response.json()
         except httpx.HTTPStatusError as exc:
             raise OpenRouterError(f"OpenRouter returned HTTP {exc.response.status_code}.") from exc
-        except (httpx.HTTPError, ValueError) as exc:
-            raise OpenRouterError("Could not communicate with OpenRouter.") from exc
+        except httpx.TimeoutException as exc:
+            raise OpenRouterError(
+                f"OpenRouter request timed out ({type(exc).__name__})."
+            ) from exc
+        except httpx.RequestError as exc:
+            raise OpenRouterError(
+                f"OpenRouter network error ({type(exc).__name__})."
+            ) from exc
+        except ValueError as exc:
+            raise OpenRouterError("OpenRouter returned invalid JSON.") from exc
 
         try:
             content = data["choices"][0]["message"]["content"]
