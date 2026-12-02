@@ -78,8 +78,19 @@ class OpenRouterClient:
                     response.raise_for_status()
                     data = response.json()
             except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+                retryable = status_code == 429 or status_code in {500, 502, 503, 504}
+                if retryable and attempt + 1 < self.max_attempts:
+                    retry_after = exc.response.headers.get("Retry-After")
+                    try:
+                        delay = min(max(float(retry_after), 0.0), 30.0) if retry_after else min(2.0 ** (attempt + 1), 20.0)
+                    except ValueError:
+                        delay = min(2.0 ** (attempt + 1), 20.0)
+                    await asyncio.sleep(delay)
+                    continue
+                detail = " Retry limit reached; wait and retry later or check OpenRouter limits." if retryable else ""
                 raise OpenRouterError(
-                    f"OpenRouter returned HTTP {exc.response.status_code}."
+                    f"OpenRouter returned HTTP {status_code}.{detail}"
                 ) from exc
             except httpx.TimeoutException as exc:
                 raise OpenRouterError(
