@@ -55,6 +55,30 @@ def test_edge_tts_provider_uses_optional_client_and_creates_artifacts(
     assert "00:00:24,984" in artifact.captions_path.read_text(encoding="utf-8")
 
 
+def test_edge_tts_selects_english_voice_when_requested(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = {}
+
+    class FakeCommunicate:
+        def __init__(self, text: str, voice: str, rate: str) -> None:
+            captured["voice"] = voice
+
+        async def save(self, path: str) -> None:
+            Path(path).write_bytes(b"x" * 2048)
+
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=FakeCommunicate))
+    monkeypatch.setattr("autopilot.media.voice.shutil.which", lambda _: "/usr/bin/ffprobe")
+    monkeypatch.setattr("autopilot.media.voice.subprocess.run", lambda *a, **k: SimpleNamespace(
+        stdout='{"format":{"duration":"35.0"}}'
+    ))
+    script = SimpleNamespace(
+        hook="Look at this.", narration="This is a sufficiently long English narration. " * 8,
+        closing="Tell us what you think.", estimated_seconds=35,
+    )
+    artifact = asyncio.run(EdgeTTSProvider().synthesize(script, tmp_path, language="English"))
+    assert captured["voice"] == "en-US-AriaNeural"
+    assert artifact.voice == "en-US-AriaNeural"
+
+
 def test_edge_tts_reports_missing_optional_dependency(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delitem(sys.modules, "edge_tts", raising=False)
     # Force import failure without relying on the test environment's installed packages.
