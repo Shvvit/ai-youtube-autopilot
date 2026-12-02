@@ -11,6 +11,7 @@ from autopilot.agents.research import ResearchedTopic
 from autopilot.agents.topics import RankedTopic, TopicIdea, TopicScores
 from autopilot.orchestrator import AutopilotOrchestrator, NoResearchCandidates, NoVerifiedClaims
 from autopilot.providers.news_rss import NewsArticle
+from autopilot.providers.openrouter import OpenRouterError
 
 
 def topic(title="Dlaczego niebo jest niebieskie"):
@@ -126,3 +127,26 @@ def test_orchestrator_pauses_after_all_unverified_candidates(tmp_path: Path):
     with pytest.raises(NoVerifiedClaims):
         asyncio.run(runner.run(tmp_path / "job"))
     assert (tmp_path / "job" / "fact-check-attempts.json").is_file()
+
+
+
+def test_orchestrator_continues_after_transient_model_failure(tmp_path: Path):
+    class FlakyFactChecker:
+        def __init__(self):
+            self.calls = 0
+
+        async def check(self, researched):
+            self.calls += 1
+            if self.calls == 1:
+                raise OpenRouterError("OpenRouter returned an empty response.")
+            return supported_report(researched)
+
+    checker = FlakyFactChecker()
+    runner = AutopilotOrchestrator(FakeTopics(), FakeResearch(), checker, FakeProduction())
+    result = asyncio.run(runner.run(tmp_path / "job"))
+
+    assert checker.calls == 2
+    assert result["topic"] == "Dlaczego oceany są słone"
+    attempts = json.loads((tmp_path / "job" / "fact-check-attempts.json").read_text())
+    assert attempts[0]["error"].startswith("OpenRouterError:")
+    assert attempts[1]["verified"] is True
