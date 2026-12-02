@@ -41,4 +41,4 @@ async def main():
 asyncio.run(main())
 ```
 
-This example makes one OpenRouter generation request and one RSS search per idea. Check provider terms, quotas, and availability before deployment.
+This example makes one OpenRouter generation request and at least one RSS search request per idea; Bing may be queried as a fallback. Check provider terms, quotas, and availability before deployment.
