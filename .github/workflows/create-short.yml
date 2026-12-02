@@ -67,9 +67,20 @@ jobs:
             exit 0
           fi
 
-          echo "FFmpeg is missing; installing it with bounded retries and timeouts."
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
-          timeout 240s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install --no-install-recommends --yes ffmpeg
+          echo "FFmpeg is missing; installing it with bounded retries and a 15-minute ceiling."
+          # Ubuntu's FFmpeg package pulls many codec libraries. On a slow runner
+          # mirror, 4 minutes is not enough; keep the operation bounded but allow
+          # the full dependency set to download.
+          timeout 300s sudo apt-get \
+            -o Acquire::Retries=5 \
+            -o Acquire::http::Timeout=60 \
+            -o Acquire::https::Timeout=60 \
+            update
+          timeout 900s sudo apt-get \
+            -o Acquire::Retries=5 \
+            -o Acquire::http::Timeout=60 \
+            -o Acquire::https::Timeout=60 \
+            install --no-install-recommends --yes ffmpeg
 
           command -v ffmpeg
           command -v ffprobe
