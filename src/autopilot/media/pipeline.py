@@ -91,7 +91,9 @@ class ProductionPipeline:
             if background is not None:
                 raise ValueError("Choose either a single background or scene assets.")
 
-        voice = await self.voice_provider.synthesize(script, output_dir / "voice")
+        voice = await self.voice_provider.synthesize(
+            script, output_dir / "voice", language=language
+        )
         render = self.renderer.render(
             voice, output_dir / "render", background=background,
             scene_assets=scene_assets, duration_seconds=max(30.0, voice.duration_seconds),
