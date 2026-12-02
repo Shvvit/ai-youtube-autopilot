@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from autopilot.agents.fact_check import FactCheckAgent
+from autopilot.agents.fact_check import FactCheckAgent, FactCheckReport, page_url_host
 from autopilot.agents.research import ResearchAgent
 from autopilot.agents.topics import TopicIdeaAgent
 from autopilot.media.pipeline import ProductionPipeline
@@ -13,6 +13,34 @@ from autopilot.media.pipeline import ProductionPipeline
 
 class NoResearchCandidates(RuntimeError):
     """Raised when no topic has usable research."""
+
+
+class NoVerifiedClaims(RuntimeError):
+    """Raised when researched topics do not yield citation-verified claims."""
+
+
+def _report_payload(report: FactCheckReport) -> dict:
+    return {
+        "topic": report.topic,
+        "model": report.model,
+        "assessments": [item.model_dump(mode="json") for item in report.assessments],
+        "sources": [{"url": page.final_url, "title": page.title} for page in report.sources],
+        "fetch_errors": list(report.fetch_errors),
+    }
+
+
+def _has_verified_claim(report: FactCheckReport) -> bool:
+    for assessment in report.assessments:
+        if assessment.status != "supported":
+            continue
+        hosts = {
+            page_url_host(citation.source_url)
+            for citation in assessment.citations
+            if page_url_host(citation.source_url)
+        }
+        if len(hosts) >= 2:
+            return True
+    return False
 
 
 class AutopilotOrchestrator:
@@ -37,9 +65,44 @@ class AutopilotOrchestrator:
         researched = await self.research_agent.research(topics)
         if not researched:
             raise NoResearchCandidates("Research returned no candidates; job paused.")
-        selected = next((item for item in researched if item.articles), None)
-        if selected is None:
+
+        candidates = [item for item in researched if item.articles]
+        if not candidates:
             raise NoResearchCandidates("No candidate had retrievable news articles; job paused.")
+
+        attempts: list[dict] = []
+        selected = None
+        report = None
+        # A weakly sourced top topic should not prevent a better-supported idea
+        # from being used. Bound retries to keep free-tier usage predictable.
+        for index, candidate in enumerate(candidates[:3], start=1):
+            candidate_report = await self.fact_checker.check(candidate)
+            payload = _report_payload(candidate_report)
+            supported_count = sum(item.status == "supported" for item in candidate_report.assessments)
+            attempts.append({
+                "attempt": index,
+                "topic": candidate_report.topic,
+                "source_count": len(candidate_report.sources),
+                "supported_claim_count": supported_count,
+                "fetch_errors": list(candidate_report.fetch_errors),
+                "verified": _has_verified_claim(candidate_report),
+            })
+            (output_dir / f"fact-check-attempt-{index}.json").write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            if _has_verified_claim(candidate_report):
+                selected, report = candidate, candidate_report
+                break
+
+        (output_dir / "fact-check-attempts.json").write_text(
+            json.dumps(attempts, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        if selected is None or report is None:
+            raise NoVerifiedClaims(
+                "No supported claims with two independent, validated source hosts "
+                f"after checking {len(attempts)} candidate topic(s); see fact-check-attempts.json."
+            )
+
         (output_dir / "research.json").write_text(
             json.dumps({
                 "selected_topic": selected.candidate.idea.model_dump(mode="json"),
@@ -49,14 +112,8 @@ class AutopilotOrchestrator:
                 "articles": [asdict(article) for article in selected.articles],
             }, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
         )
-        report = await self.fact_checker.check(selected)
         (output_dir / "fact-check.json").write_text(
-            json.dumps({
-                "topic": report.topic, "model": report.model,
-                "assessments": [item.model_dump(mode="json") for item in report.assessments],
-                "sources": [{"url": page.final_url, "title": page.title} for page in report.sources],
-                "fetch_errors": list(report.fetch_errors),
-            }, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(_report_payload(report), ensure_ascii=False, indent=2), encoding="utf-8"
         )
         result = await self.production.produce(report, output_dir / "production", language=language)
         if result.quality is None or not result.quality.passed:
