@@ -26,6 +26,11 @@ class Storyboard(BaseModel):
 class StoryboardAgent:
     """Split a verified script into visually distinct scenes without adding facts."""
 
+    @staticmethod
+    def _claim_key(value: str) -> str:
+        """Normalize harmless model formatting differences without accepting paraphrases."""
+        return " ".join(value.casefold().split())
+
     def __init__(self, client: OpenRouterClient, *, max_attempts: int = 3) -> None:
         if not 1 <= max_attempts <= 4:
             raise ValueError("max_attempts must be between 1 and 4")
@@ -33,7 +38,7 @@ class StoryboardAgent:
         self.max_attempts = max_attempts
 
     async def create(self, script: ShortScript) -> Storyboard:
-        allowed = {citation.claim for citation in script.citations}
+        allowed = {self._claim_key(citation.claim): citation.claim for citation in script.citations}
         system = (
             "You are a visual storyboard planner for a vertical YouTube Short. "
             "Split the supplied narration into 3–8 sequential scenes. Preserve the wording "
@@ -45,13 +50,15 @@ class StoryboardAgent:
             '{"title":"...","scenes":[{"scene_number":1,"narration":"exact excerpt",'
             '"duration_seconds":10,"visual_query":"...","visual_direction":"...",'
             '"claim_refs":["EXACT verified claim"]}]}. Use 3–8 scenes, sequential numbers, '
-            "and durations totalling approximately the requested length."
+            "and durations totalling approximately the requested length. Copy every claim_refs "
+            "value character-for-character from the Verified claims list; do not summarize, "
+            "paraphrase, translate, or invent claim references."
         )
         full_narration = f"{script.hook} {script.narration} {script.closing}"
         base_prompt = (
             f"Estimated duration: {script.estimated_seconds} seconds\n"
             f"Title: {script.title}\nFull narration: {full_narration}\n"
-            f"Verified claims: {json.dumps(sorted(allowed), ensure_ascii=False)}"
+            f"Verified claims: {json.dumps(sorted(allowed.values()), ensure_ascii=False)}"
         )
 
         last_error = "Unknown storyboard validation error."
@@ -61,7 +68,8 @@ class StoryboardAgent:
                 prompt += (
                     "\n\nYour previous response was invalid: "
                     f"{last_error}. Return a complete corrected JSON object. "
-                    "Keep all narration as exact excerpts and use only the supplied claims."
+                    "Keep all narration as exact excerpts. Copy claim_refs character-for-character from "
+                    "the Verified claims list; do not paraphrase, shorten, or invent them."
                 )
             result = await self.client.chat(prompt, system=system)
             try:
@@ -75,11 +83,20 @@ class StoryboardAgent:
                         "Storyboard scene durations differ too much from the script duration."
                     )
                 source = " ".join(full_narration.casefold().split())
-                if any(
-                    scene.claim_refs and not set(scene.claim_refs).issubset(allowed)
-                    for scene in scenes
-                ):
-                    raise ValueError("Storyboard references a claim outside the verified script.")
+                # Free models sometimes alter whitespace or capitalization while copying
+                # a claim. Canonicalize only those harmless differences; never accept a
+                # paraphrase or a claim that is not in the verified script.
+                for scene in scenes:
+                    canonical_refs: list[str] = []
+                    for claim_ref in scene.claim_refs:
+                        canonical = allowed.get(self._claim_key(claim_ref))
+                        if canonical is None:
+                            raise ValueError(
+                                "Storyboard references a claim outside the verified script."
+                            )
+                        if canonical not in canonical_refs:
+                            canonical_refs.append(canonical)
+                    scene.claim_refs = canonical_refs
                 normalized_closing = " ".join(script.closing.casefold().split())
                 for scene_index, scene in enumerate(scenes):
                     if not scene.claim_refs:
