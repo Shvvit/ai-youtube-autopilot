@@ -84,12 +84,16 @@ class WikimediaCommonsProvider:
             parsed = urlsplit(image_url)
             page_url = info.get("descriptionurl", "")
             page_parts = urlsplit(page_url)
+            try:
+                image_port, page_port = parsed.port, page_parts.port
+            except ValueError:
+                continue
             if (
                 parsed.scheme != "https"
                 or parsed.hostname != "upload.wikimedia.org"
                 or parsed.username is not None
                 or parsed.password is not None
-                or parsed.port not in {None, 443}
+                or image_port not in {None, 443}
             ):
                 continue
             if (
@@ -97,7 +101,7 @@ class WikimediaCommonsProvider:
                 or page_parts.hostname != "commons.wikimedia.org"
                 or page_parts.username is not None
                 or page_parts.password is not None
-                or page_parts.port not in {None, 443}
+                or page_port not in {None, 443}
             ):
                 continue
             artist = self._metadata_value(metadata.get("Artist"))
@@ -132,12 +136,16 @@ class WikimediaCommonsProvider:
         if not rights_confirmed:
             raise AssetDiscoveryError("Human rights review is required before downloading an asset.")
         parsed = urlsplit(candidate.image_url)
+        try:
+            image_port = parsed.port
+        except ValueError as exc:
+            raise AssetDiscoveryError("Image URL contains an invalid port.") from exc
         if (
             parsed.scheme != "https"
             or parsed.hostname != "upload.wikimedia.org"
             or parsed.username is not None
             or parsed.password is not None
-            or parsed.port not in {None, 443}
+            or image_port not in {None, 443}
         ):
             raise AssetDiscoveryError("Image URL is outside the approved Wikimedia host.")
         if not self._allowed_license(candidate.license_name):
