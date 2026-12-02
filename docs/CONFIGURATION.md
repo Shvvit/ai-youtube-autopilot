@@ -10,8 +10,8 @@ never be committed.
 - `OPENROUTER_MODEL`: defaults to `openrouter/free`.
 - `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`: optional attribution headers.
 
-The configured model is used as-is. Availability and free-tier quotas can change; there is no
-silent switch to a paid model.
+Only `openrouter/free` or model IDs ending in `:free` are accepted. Paid model IDs are
+blocked before a request is sent. Availability and free-tier quotas can change.
 
 ## Remote service
 
