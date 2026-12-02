@@ -131,7 +131,7 @@ class GoogleNewsRSSProvider:
 
                 discovered.extend(_parse_articles(channel, limit))
                 publisher_hosts = {
-                    urlparse(article.url).netloc.lower() for article in discovered
+                    (urlparse(article.url).hostname or "").lower().removeprefix("www.") for article in discovered
                 }
                 if (
                     len(discovered) >= limit
@@ -161,7 +161,7 @@ def _prioritize_source_diversity(
     selected: list[NewsArticle] = []
     seen_hosts: set[str] = set()
     for article in unique:
-        host = (urlparse(article.url).hostname or "").lower()
+        host = (urlparse(article.url).hostname or "").lower().removeprefix("www.")
         if host and host not in seen_hosts:
             selected.append(article)
             seen_hosts.add(host)
