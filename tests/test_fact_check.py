@@ -129,3 +129,26 @@ def test_one_source_never_becomes_supported() -> None:
     report = asyncio.run(FactCheckAgent(SingleSourceLLM(), fetcher).check(topic))
     assert report.assessments[0].status == "insufficient_evidence"
     assert len(report.assessments[0].citations) == 1
+
+
+
+def test_evidence_excerpt_is_bounded_and_keeps_complete_words() -> None:
+    from autopilot.agents.fact_check import _evidence_excerpt
+
+    excerpt = _evidence_excerpt("word " * 3000, limit=100)
+    assert len(excerpt) <= 100
+    assert not excerpt.endswith(" ")
+
+
+def test_fact_check_report_records_rejected_citations() -> None:
+    from autopilot.agents.fact_check import FactCheckReport
+
+    report = FactCheckReport(
+        topic="Test topic",
+        assessments=(),
+        sources=(),
+        fetch_errors=(),
+        model="test-model",
+        citation_rejections=("claim_1: quotation did not match",),
+    )
+    assert len(report.citation_rejections) == 1
