@@ -15,7 +15,7 @@ class StoryboardScene(BaseModel):
     duration_seconds: float = Field(gt=0, le=20)
     visual_query: str = Field(min_length=3, max_length=160)
     visual_direction: str = Field(min_length=8, max_length=300)
-    claim_refs: list[str] = Field(min_length=1, max_length=8)
+    claim_refs: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Storyboard(BaseModel):
@@ -39,7 +39,7 @@ class StoryboardAgent:
             "Split the supplied narration into 3–8 sequential scenes. Preserve the wording "
             "and meaning; do not add facts, names, dates, numbers, or claims. Each scene must "
             "contain a contiguous narration excerpt, a concise stock-footage/photo search query, "
-            "and a visual direction. claim_refs must exactly match supplied verified claim strings. "
+            "and a visual direction. For factual scenes, claim_refs must exactly match supplied verified claim strings. For a hook, transition, or call-to-action scene that contains no factual claim, use an empty claim_refs list. Never invent a claim just to fill the list. "
             "Durations should sum to approximately the script's estimated_seconds. Return exactly "
             "one JSON object, without markdown or surrounding prose, in this shape: "
             '{"title":"...","scenes":[{"scene_number":1,"narration":"exact excerpt",'
