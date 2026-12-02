@@ -57,11 +57,26 @@ class WikimediaCommonsProvider:
         except (httpx.HTTPError, ValueError) as exc:
             raise AssetDiscoveryError("Wikimedia Commons search failed.") from exc
 
-        pages = payload.get("query", {}).get("pages", {})
+        if not isinstance(payload, dict):
+            raise AssetDiscoveryError("Wikimedia Commons returned an invalid JSON object.")
+        query = payload.get("query", {})
+        if not isinstance(query, dict):
+            raise AssetDiscoveryError("Wikimedia Commons response is missing its query object.")
+        pages = query.get("pages", {})
+        if not isinstance(pages, dict):
+            raise AssetDiscoveryError("Wikimedia Commons response contains invalid page metadata.")
+
         candidates: list[CommonsCandidate] = []
         for page in pages.values():
-            info = (page.get("imageinfo") or [{}])[0]
+            if not isinstance(page, dict):
+                continue
+            imageinfo = page.get("imageinfo")
+            if not isinstance(imageinfo, list) or not imageinfo or not isinstance(imageinfo[0], dict):
+                continue
+            info = imageinfo[0]
             metadata = info.get("extmetadata", {})
+            if not isinstance(metadata, dict):
+                continue
             license_name = self._metadata_value(metadata.get("LicenseShortName"))
             if not self._allowed_license(license_name):
                 continue
@@ -69,9 +84,21 @@ class WikimediaCommonsProvider:
             parsed = urlsplit(image_url)
             page_url = info.get("descriptionurl", "")
             page_parts = urlsplit(page_url)
-            if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+            if (
+                parsed.scheme != "https"
+                or parsed.hostname != "upload.wikimedia.org"
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.port not in {None, 443}
+            ):
                 continue
-            if page_parts.scheme != "https" or page_parts.hostname != "commons.wikimedia.org":
+            if (
+                page_parts.scheme != "https"
+                or page_parts.hostname != "commons.wikimedia.org"
+                or page_parts.username is not None
+                or page_parts.password is not None
+                or page_parts.port not in {None, 443}
+            ):
                 continue
             artist = self._metadata_value(metadata.get("Artist"))
             credit = self._metadata_value(metadata.get("Credit"))
@@ -105,7 +132,13 @@ class WikimediaCommonsProvider:
         if not rights_confirmed:
             raise AssetDiscoveryError("Human rights review is required before downloading an asset.")
         parsed = urlsplit(candidate.image_url)
-        if parsed.scheme != "https" or parsed.hostname != "upload.wikimedia.org":
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname != "upload.wikimedia.org"
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.port not in {None, 443}
+        ):
             raise AssetDiscoveryError("Image URL is outside the approved Wikimedia host.")
         if not self._allowed_license(candidate.license_name):
             raise AssetDiscoveryError("Image license is not on the reusable-license allowlist.")
