@@ -9,7 +9,7 @@ A cloud-first system for researching, producing, reviewing, and publishing origi
 - Evidence-constrained fact checking: fetched-source URLs, exact quote validation, and a two-host corroboration gate.
 - Short script and storyboard generation, constrained to verified claims and exact narration excerpts.
 - Automatic Commons image discovery. The worker auto-selects only CC0/public-domain-labelled files; all other licenses are left out for human review. Metadata is retained in the production manifest.
-- Optional Polish TTS, estimated SRT captions, multi-scene vertical FFmpeg rendering, and FFprobe technical quality gates.
+- Optional Polish/English TTS, estimated SRT captions, multi-scene vertical FFmpeg rendering, and FFprobe technical quality gates.
 - SQLite job persistence, authenticated FastAPI dashboard/API, approval/rejection/retry flow.
 - Optional official YouTube Data API publishing with explicit approval, private-by-default uploads, and a daily quota limit.
 - Read-only YouTube Analytics API endpoint for channel performance review.
