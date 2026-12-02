@@ -23,6 +23,7 @@ class VisualAssetAgent:
         destination_dir = asset_dir or self.asset_dir
         destination_dir.mkdir(parents=True, exist_ok=True)
         selected: list[VisualAsset | None] = []
+        used_image_urls: set[str] = set()
         for scene in storyboard.scenes:
             try:
                 candidates = await self.provider.search(scene.visual_query, limit=8)
@@ -34,6 +35,8 @@ class VisualAssetAgent:
                 license_name = candidate.license_name.casefold()
                 if candidate.requires_human_review or not license_name.startswith(("cc0", "public domain")):
                     continue
+                if candidate.image_url in used_image_urls:
+                    continue
                 suffix = Path(candidate.image_url.split("?", 1)[0]).suffix.lower()
                 destination = destination_dir / f"scene-{scene.scene_number}-{index}{suffix}"
                 try:
@@ -42,6 +45,7 @@ class VisualAssetAgent:
                     )
                 except AssetDiscoveryError:
                     continue
+                used_image_urls.add(candidate.image_url)
                 asset = VisualAsset(
                     path=path, source_url=candidate.page_url,
                     license_name=candidate.license_name,
