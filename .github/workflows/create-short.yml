@@ -149,8 +149,8 @@ jobs:
                   video_path = Path(job.get("video_path") or "")
                   if not video_path.is_file():
                       raise SystemExit("Job completed without a readable video file.")
-                  destination = Path("artifacts/short.mp4")
-                  shutil.copy2(video_path, destination)
+                  video_artifact = Path("artifacts/short.mp4")
+                  shutil.copy2(video_path, video_artifact)
                   job_dir = Path(os.environ["AUTOPILOT_OUTPUT_DIR"]) / job_id
                   for name in (
                       "topics.json", "research.json", "fact-check.json",
@@ -167,13 +167,13 @@ jobs:
                   ):
                       source = production_dir / relative
                       if source.is_file():
-                          destination = Path("artifacts") / relative.replace("/", "-")
-                          shutil.copy2(source, destination)
+                          report_artifact = Path("artifacts") / relative.replace("/", "-")
+                          shutil.copy2(source, report_artifact)
                   (Path("artifacts") / "job.json").write_text(
                       json.dumps(job, ensure_ascii=False, indent=2),
                       encoding="utf-8",
                   )
-                  print(f"Draft ready: {destination}")
+                  print(f"Draft ready: {video_artifact}")
                   break
               if status in {"failed", "paused", "cancelled", "rejected"}:
                   job_dir = Path(os.environ["AUTOPILOT_OUTPUT_DIR"]) / job_id
