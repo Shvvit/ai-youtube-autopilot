@@ -69,7 +69,9 @@ jobs:
         shell: bash
         run: |
           if [ -z "$AUTOPILOT_API_TOKEN" ]; then
-            echo "AUTOPILOT_API_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+            AUTOPILOT_API_TOKEN="$(openssl rand -hex 32)"
+            echo "::add-mask::$AUTOPILOT_API_TOKEN"
+            echo "AUTOPILOT_API_TOKEN=$AUTOPILOT_API_TOKEN" >> "$GITHUB_ENV"
           elif [ "${#AUTOPILOT_API_TOKEN}" -lt 24 ]; then
             echo "::error::AUTOPILOT_API_TOKEN must contain at least 24 characters."
             exit 1
