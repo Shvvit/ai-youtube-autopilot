@@ -50,6 +50,15 @@ def test_storyboard_rejects_unverified_claim():
         asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
 
 
+def test_storyboard_canonicalizes_claim_refs_with_only_case_and_whitespace_changes():
+    data = _storyboard("  POTWIERDZONY   FAKT NAUKOWY.  ")
+    result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
+    assert all(
+        scene.claim_refs == ["Potwierdzony fakt naukowy."]
+        for scene in result.scenes
+    )
+
+
 
 def test_storyboard_retries_invalid_markdown_wrapped_response():
     data = _storyboard("Potwierdzony fakt naukowy.")
