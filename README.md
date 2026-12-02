@@ -14,7 +14,7 @@ A cloud-first system for researching, producing, reviewing, and publishing origi
 - Optional official YouTube Data API publishing with explicit approval, private-by-default uploads, and a daily quota limit.
 - Read-only YouTube Analytics API endpoint for channel performance review.
 - GitHub Actions CI for tests and lint.
-- GitHub Actions cloud production workflow for one-off and scheduled Short generation on an ephemeral runner.
+- GitHub Actions cloud production workflow for manually started Short generation on an ephemeral runner; the daily schedule is disabled.
 
 See [the roadmap](docs/ROADMAP.md), [post-MVP hardening checklist](docs/POST_MVP_CHECKLIST.md), [architecture](docs/ARCHITECTURE.md), [deployment guide](docs/DEPLOYMENT.md), [visual asset policy](docs/VISUAL_ASSETS.md), and [configuration](docs/CONFIGURATION.md).
 
