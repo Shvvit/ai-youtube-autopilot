@@ -119,6 +119,18 @@ def create_app(
         authorization: str | None = Header(default=None),
     ):
         runtime.authenticate(authorization)
+        current = runtime.store.get(job_id)
+        if current is None:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        active_statuses = {"queued", "running", "awaiting_approval", "approved"}
+        if any(
+            item.id != job_id and item.status in active_statuses
+            for item in runtime.store.list(200)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Another Short is still active or awaiting review. Finish or reject it before retrying.",
+            )
         try:
             job = runtime.store.transition(job_id, "queued", error=None)
         except KeyError as exc:
