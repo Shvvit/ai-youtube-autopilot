@@ -109,6 +109,6 @@ def test_script_agent_recovers_from_markdown_and_invalid_first_response() -> Non
             return type("Result", (), {"content": content, "model": "test"})()
 
     llm = RetryLLM()
-    script = asyncio.run(ScriptAgent(llm).generate(report))  # type: ignore[arg-type]
+    script = asyncio.run(ScriptAgent(llm, max_attempts=2).generate(report))  # type: ignore[arg-type]
     assert script.title == "Raport z 2026 roku"
     assert llm.calls == 2
