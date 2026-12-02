@@ -34,7 +34,7 @@ def _extract_json(value: str) -> str:
         lines = cleaned.splitlines()
         lines = lines[1:] if lines and lines[0].startswith("```") else lines
         lines = lines[:-1] if lines and lines[-1].strip() == "```" else lines
-        cleaned = "\\n".join(lines).strip()
+        cleaned = "\n".join(lines).strip()
 
     decoder = json.JSONDecoder()
     for index, character in enumerate(cleaned):
@@ -100,8 +100,8 @@ class ScriptAgent:
             "must use the requested language."
         )
         base_prompt = (
-            f"Write one original Short in {language} about: {report.topic}\\n"
-            f"Verified evidence only:\\n{json.dumps(evidence, ensure_ascii=False)}"
+            f"Write one original Short in {language} about: {report.topic}\n"
+            f"Verified evidence only:\n{json.dumps(evidence, ensure_ascii=False)}"
         )
 
         last_error = "Unknown script validation error."
@@ -109,7 +109,7 @@ class ScriptAgent:
             prompt = base_prompt
             if attempt > 1:
                 prompt += (
-                    "\\n\\nYour previous response was invalid: "
+                    "\n\nYour previous response was invalid: "
                     f"{last_error}. Correct the format and return a complete valid JSON object. "
                     "Do not change or invent any verified claim or source URL."
                 )
