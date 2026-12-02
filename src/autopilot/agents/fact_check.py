@@ -258,4 +258,4 @@ class FactCheckAgent:
 def page_url_host(url: str) -> str:
     from urllib.parse import urlsplit
 
-    return (urlsplit(url).hostname or "").lower()
+    return (urlsplit(url).hostname or "").lower().removeprefix("www.")
