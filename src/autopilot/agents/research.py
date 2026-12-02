@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 from autopilot.agents.topics import RankedTopic
 from autopilot.providers.news_rss import GoogleNewsRSSProvider, NewsArticle, NewsSearchError
@@ -89,7 +90,11 @@ def _evidence_score(articles: list[NewsArticle], now: datetime) -> float:
     if not articles:
         return 0.0
     volume = min(len(articles), 5) / 5 * 10
-    sources = {article.source for article in articles if article.source}
+    sources = {
+        (urlparse(article.url).hostname or "").lower().removeprefix("www.")
+        for article in articles
+        if urlparse(article.url).hostname
+    }
     diversity = min(len(sources), 5) / 5 * 10
     dated = [article.published_at for article in articles if article.published_at]
     if dated:
