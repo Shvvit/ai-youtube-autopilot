@@ -103,7 +103,10 @@ def test_orchestrator_runs_to_quality_checked_video_metadata(tmp_path: Path):
 
 def test_orchestrator_tries_next_topic_if_first_has_no_verified_claims(tmp_path: Path):
     checker = RetryFactChecker()
-    runner = AutopilotOrchestrator(FakeTopics(), FakeResearch(), checker, FakeProduction())
+    runner = AutopilotOrchestrator(
+        FakeTopics(), FakeResearch(), checker, FakeProduction(),
+        max_fact_check_candidates=2,
+    )
     result = asyncio.run(runner.run(tmp_path / "job"))
     assert checker.calls == 2
     assert result["topic"] == "Dlaczego oceany są słone"
