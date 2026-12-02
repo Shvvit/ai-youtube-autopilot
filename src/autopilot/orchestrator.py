@@ -90,7 +90,12 @@ class AutopilotOrchestrator:
             json.dumps([{"idea": item.idea.model_dump(mode="json"), "score": item.score}
                         for item in topics], ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        researched = await self.research_agent.research(topics)
+        research_language, research_country = (
+            ("en", "US") if language == "English" else ("pl", "PL")
+        )
+        researched = await self.research_agent.research(
+            topics, language=research_language, country=research_country
+        )
         research_attempts = [
             {
                 "topic": item.candidate.idea.title,
