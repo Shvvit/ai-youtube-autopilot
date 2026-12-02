@@ -80,6 +80,15 @@ class StoryboardAgent:
                     for scene in scenes
                 ):
                     raise ValueError("Storyboard references a claim outside the verified script.")
+                normalized_closing = " ".join(script.closing.casefold().split())
+                for scene_index, scene in enumerate(scenes):
+                    if not scene.claim_refs:
+                        normalized_scene = " ".join(scene.narration.casefold().split())
+                        if scene_index != len(scenes) - 1 or normalized_scene != normalized_closing:
+                            raise ValueError(
+                                "Only the final scene may omit claim_refs, and it must be "
+                                "the exact non-factual closing call-to-action."
+                            )
                 if not source or not all(
                     " ".join(scene.narration.casefold().split()) in source
                     for scene in scenes
