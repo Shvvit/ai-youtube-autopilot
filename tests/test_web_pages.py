@@ -14,6 +14,8 @@ def test_rejects_private_ip_localhost_credentials_and_unusual_ports() -> None:
         "http://localhost/",
         "https://user:pass@example.com/",
         "https://example.com:8443/",
+        "https://example.com:80/",
+        "http://example.com:443/",
     ):
         with pytest.raises(PageFetchError):
             _validate_url(url)
