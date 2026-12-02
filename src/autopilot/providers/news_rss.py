@@ -109,9 +109,6 @@ class GoogleNewsRSSProvider:
                         last_error = exc
                         status = exc.response.status_code
                         if status != 429 and status < 500:
-                            failures.append(
-                                f"{urlparse(feed_url).netloc}: HTTP {status}"
-                            )
                             break
                     except (httpx.RequestError, ElementTree.ParseError) as exc:
                         last_error = exc
