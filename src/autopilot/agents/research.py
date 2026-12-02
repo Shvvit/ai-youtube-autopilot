@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from autopilot.agents.topics import RankedTopic
-from autopilot.providers.news_rss import GoogleNewsRSSProvider, NewsArticle
+from autopilot.providers.news_rss import GoogleNewsRSSProvider, NewsArticle, NewsSearchError
 
 
 @dataclass(frozen=True)
@@ -15,19 +15,20 @@ class ResearchedTopic:
     articles: tuple[NewsArticle, ...]
     evidence_score: float
     final_score: float
+    search_error: str | None = None
 
 
 class ResearchAgent:
-    """Search every candidate and rank it using transparent evidence signals.
+    """Search candidates independently and rank available evidence.
 
-    The provider's coverage is a discovery proxy, not a measure of YouTube demand.
+    One temporary RSS failure must not cancel research for every other topic.
     """
 
     def __init__(
         self,
         provider: GoogleNewsRSSProvider,
         *,
-        concurrency: int = 5,
+        concurrency: int = 2,
         articles_per_topic: int = 5,
     ) -> None:
         if concurrency < 1:
@@ -55,15 +56,22 @@ class ResearchAgent:
 
         async def search_one(topic: RankedTopic) -> ResearchedTopic:
             async with semaphore:
-                articles = await self.provider.search(
-                    topic.idea.title,
-                    limit=self.articles_per_topic,
-                    language=language,
-                    country=country,
-                )
+                try:
+                    articles = await self.provider.search(
+                        topic.idea.title,
+                        limit=self.articles_per_topic,
+                        language=language,
+                        country=country,
+                    )
+                except NewsSearchError as exc:
+                    return ResearchedTopic(
+                        candidate=topic,
+                        articles=(),
+                        evidence_score=0.0,
+                        final_score=round(topic.score * 0.65, 2),
+                        search_error=str(exc),
+                    )
             evidence = _evidence_score(articles, reference_time)
-            # Topic quality remains important; evidence contributes a meaningful
-            # but bounded bonus. All scores remain deterministic and inspectable.
             final = round(topic.score * 0.65 + evidence * 0.35, 2)
             return ResearchedTopic(
                 candidate=topic,
