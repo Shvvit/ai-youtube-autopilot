@@ -18,7 +18,7 @@
 - **Orchestrator:** topic ideation → research → fact-check → script → storyboard → visual selection
   → TTS/captions → multi-scene rendering → FFprobe quality gate.
 - **Model gateway:** OpenRouter-compatible chat client. Model/provider errors stop the job.
-- **Research:** Google News RSS plus bounded public HTML fetcher with public-IP and redirect checks.
+- **Research:** Google News RSS with Bing News fallback, plus bounded public HTML fetcher with public-IP and redirect checks.
 - **Visual assets:** Wikimedia Commons search; only CC0/public-domain-labelled files are auto-selected.
   Other licenses are not downloaded by the automatic visual agent.
 - **Media:** optional Edge TTS, estimated SRT, FFmpeg 1080×1920 output, FFprobe validation.
