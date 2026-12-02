@@ -4,7 +4,7 @@ The Research Agent accepts the ranked ideas from the Topic Idea Agent, searches 
 
 ## Current behavior
 
-- Searches each candidate separately, with bounded concurrency (5 requests at a time by default).
+- Searches each candidate separately, with bounded concurrency (2 requests at a time by default).
 - Requests up to 5 RSS articles per topic.
 - Records title, URL, publisher/source, publication date, and summary.
 - Calculates an evidence score from article volume (40%), publisher diversity (35%), and freshness (25%).
