@@ -12,3 +12,18 @@ def test_openrouter_is_optional() -> None:
     settings = Settings(_env_file=None)
     assert settings.openrouter_api_key is None
     assert settings.openrouter_model == "openrouter/free"
+
+
+def test_worker_settings_are_loaded_from_env_file(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "AUTOPILOT_API_TOKEN=token-abcdefghijklmnopqrstuvwxyz\n"
+        "AUTOPILOT_DATABASE_PATH=state/jobs.sqlite3\n"
+        "AUTOPILOT_OUTPUT_DIR=state/output\n",
+        encoding="utf-8",
+    )
+    settings = Settings(_env_file=env_file)
+
+    assert settings.api_token == "token-abcdefghijklmnopqrstuvwxyz"
+    assert settings.database_path == "state/jobs.sqlite3"
+    assert settings.output_dir == "state/output"
