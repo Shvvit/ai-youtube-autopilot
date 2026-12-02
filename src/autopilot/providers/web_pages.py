@@ -207,29 +207,47 @@ class WebPageFetcher:
                     headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
                 )
                 decoded.raise_for_status()
-                for line in decoded.text.splitlines():
-                    if not line.startswith("[["):
+                # batchexecute adds an anti-XSSI prefix and sometimes a byte-count
+                # line. The RPC envelope can be nested at different depths.
+                response_text = decoded.text.lstrip()
+                if response_text.startswith(")]}'"):
+                    response_text = response_text.split("\\n", 1)[-1]
+                decoder = json.JSONDecoder()
+                payload = None
+                for offset, char in enumerate(response_text):
+                    if char != "[":
                         continue
                     try:
-                        rows = json.loads(line)
+                        candidate, _ = decoder.raw_decode(response_text[offset:])
                     except json.JSONDecodeError:
                         continue
-                    for row_group in rows:
-                        if not isinstance(row_group, list):
+                    if isinstance(candidate, list):
+                        payload = candidate
+                        break
+
+                def find_rpc_rows(value: object):
+                    if not isinstance(value, list):
+                        return
+                    if len(value) >= 3 and value[0] == "wrb.fr" and value[1] == "Fbv4je":
+                        yield value
+                        return
+                    for child in value:
+                        yield from find_rpc_rows(child)
+
+                if payload is not None:
+                    for row in find_rpc_rows(payload):
+                        if not isinstance(row[2], str):
                             continue
-                        for row in row_group:
-                            if not isinstance(row, list) or len(row) < 3 or row[1] != "Fbv4je":
-                                continue
-                            if not isinstance(row[2], str):
-                                continue
-                            try:
-                                result = json.loads(row[2])
-                            except json.JSONDecodeError:
-                                continue
-                            resolved = result[1] if isinstance(result, list) and len(result) > 1 else None
-                            if isinstance(resolved, str) and resolved.startswith(("https://", "http://")):
-                                return _validate_url(resolved)
-                raise PageFetchError("Google News did not return a publisher URL for this article.")
+                        try:
+                            result = json.loads(row[2])
+                        except json.JSONDecodeError:
+                            continue
+                        resolved = result[1] if isinstance(result, list) and len(result) > 1 else None
+                        if isinstance(resolved, str) and resolved.startswith(("https://", "http://")):
+                            return _validate_url(resolved)
+                raise PageFetchError(
+                    "Google News batchexecute response did not contain a valid Fbv4je publisher URL."
+                )
         except PageFetchError:
             raise
         except (httpx.HTTPError, UnicodeError, ValueError) as exc:
