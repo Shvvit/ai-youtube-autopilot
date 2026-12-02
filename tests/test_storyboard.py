@@ -17,7 +17,7 @@ class FakeClient:
 
 def _storyboard(claim):
     return {"title": "Storyboard testowy", "scenes": [
-        {"scene_number": i, "narration": excerpt, "duration_seconds": 10,
+        {"scene_number": i, "narration": excerpt, "duration_seconds": 7.5,
          "visual_query": "laboratorium naukowe",
          "visual_direction": "Zbliżenie na eksperyment w laboratorium",
          "claim_refs": [claim]}
@@ -41,7 +41,7 @@ def _script():
 def test_storyboard_requires_verbatim_narration_and_verified_claims():
     data = _storyboard("Potwierdzony fakt naukowy.")
     result = asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
-    assert len(result.scenes) == 3
+    assert len(result.scenes) == 4
 
 
 def test_storyboard_rejects_unverified_claim():
