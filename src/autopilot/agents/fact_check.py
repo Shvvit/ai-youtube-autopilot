@@ -134,8 +134,10 @@ class FactCheckAgent:
                 assessments=(),
                 sources=tuple(fetched),
                 fetch_errors=tuple(errors + [
-                    f"Only {len(fetched_hosts)} independent source host(s) fetched; "
-                    f"{self.min_independent_sources} are required."
+                    (
+                        f"Only {len(fetched_hosts)} independent source host(s) fetched; "
+                        f"{self.min_independent_sources} are required."
+                    )
                 ]),
                 model="not-called-insufficient-sources",
             )
