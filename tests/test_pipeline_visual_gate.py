@@ -34,7 +34,7 @@ class FakeVisualAgent:
 
 
 class NeverVoiceProvider:
-    async def synthesize(self, script, output_dir):
+    async def synthesize(self, script, output_dir, *, language="Polish"):
         raise AssertionError("Voice synthesis must not start without scene visuals.")
 
 
