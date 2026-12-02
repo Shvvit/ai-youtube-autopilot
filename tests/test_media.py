@@ -133,7 +133,10 @@ def test_renderer_builds_multi_scene_filter_graph(tmp_path: Path, monkeypatch: p
         assert kwargs["shell"] is False
         assert "-filter_complex" in command
         graph = command[command.index("-filter_complex") + 1]
-        assert "concat=n=2" in graph
+        assert "xfade=transition=fade" in graph
+        assert "zoompan=" in graph
+        assert "FontSize=54" in graph
+        assert "concat=n=2" not in graph
         assert "-shortest" not in command
         assert "[vout]" in graph
         Path(command[-1]).write_bytes(b"m" * 12_000)
