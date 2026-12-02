@@ -94,6 +94,12 @@ class EdgeTTSProvider:
             duration = float(json.loads(probe.stdout)["format"]["duration"])
             if not 0 < duration <= 65:
                 raise VoiceGenerationError("Generated narration duration is outside the supported 0–65 second range.")
+            minimum_speech_duration = max(10.0, script.estimated_seconds * 0.5)
+            if duration < minimum_speech_duration:
+                raise VoiceGenerationError(
+                    "Generated narration is much shorter than the script estimate; "
+                    "refusing to render a Short with excessive silence."
+                )
             captions = build_captions(narration, duration)
             write_srt(captions, captions_path)
         except Exception as exc:
