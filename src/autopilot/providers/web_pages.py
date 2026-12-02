@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
+import re
 import socket
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import ClassVar
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import httpx
 
@@ -135,8 +137,110 @@ class WebPageFetcher:
         self.transport = transport
         self.resolver = resolver
 
+    async def _resolve_google_news_url(self, url: str) -> str:
+        """Resolve Google's JavaScript-only RSS interstitial to its publisher URL."""
+        parts = urlsplit(url)
+        if parts.hostname != "news.google.com" or not re.match(r"^/(?:rss/)?articles/[^/]+", parts.path):
+            return url
+
+        article_id = parts.path.rsplit("/", 1)[-1]
+        headers = {
+            "User-Agent": "Mozilla/5.0 (compatible; AI-Youtube-Autopilot-Research/0.1)",
+            "Accept": "text/html,application/xhtml+xml",
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                transport=self.transport,
+                follow_redirects=False,
+                headers=headers,
+            ) as client:
+                page_url = url
+                html = ""
+                for redirect_count in range(6):
+                    page_url = _validate_url(page_url)
+                    host = urlsplit(page_url).hostname
+                    assert host is not None
+                    await asyncio.to_thread(self.resolver, host)
+                    response = await client.get(page_url)
+                    if response.status_code in {301, 302, 303, 307, 308}:
+                        location = response.headers.get("location")
+                        if not location or redirect_count == 5:
+                            raise PageFetchError("Google News URL resolution redirect limit reached.")
+                        page_url = urljoin(page_url, location)
+                        continue
+                    response.raise_for_status()
+                    if len(response.content) > self.max_bytes:
+                        raise PageFetchError("Google News redirect page exceeds the configured size limit.")
+                    html = response.text
+                    break
+
+                signature = re.search(r'data-n-a-sg="([^"]+)"', html)
+                timestamp = re.search(r'data-n-a-ts="(\d+)"', html)
+                if not signature or not timestamp:
+                    raise PageFetchError(
+                        "Google News returned an interstitial without article resolution metadata."
+                    )
+
+                inner = json.dumps([
+                    "garturlreq",
+                    [[
+                        "X", "X", ["X", "X"], None, None, 1, 1,
+                        "PL:pl", None, 1, None, None, None, None, None, 0, 1,
+                    ], "X", "X", 1, [1, 1, 1], 1, 1, None, 0, 0, None, 0],
+                    article_id,
+                    int(timestamp.group(1)),
+                    signature.group(1),
+                ], separators=(",", ":"))
+                request_body = urlencode({
+                    "f.req": json.dumps([[["Fbv4je", inner, None, "generic"]]], separators=(",", ":"))
+                })
+                endpoint = (
+                    "https://news.google.com/_/DotsSplashUi/data/batchexecute"
+                    "?rpcids=Fbv4je&source-path=%2F&hl=pl&gl=PL&soc-app=1"
+                    "&soc-platform=1&soc-device=1&_reqid=0&rt=c"
+                )
+                await asyncio.to_thread(self.resolver, "news.google.com")
+                decoded = await client.post(
+                    endpoint,
+                    content=request_body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+                )
+                decoded.raise_for_status()
+                for line in decoded.text.splitlines():
+                    if not line.startswith("[["):
+                        continue
+                    try:
+                        rows = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    for row_group in rows:
+                        if not isinstance(row_group, list):
+                            continue
+                        for row in row_group:
+                            if not isinstance(row, list) or len(row) < 3 or row[1] != "Fbv4je":
+                                continue
+                            if not isinstance(row[2], str):
+                                continue
+                            try:
+                                result = json.loads(row[2])
+                            except json.JSONDecodeError:
+                                continue
+                            resolved = result[1] if isinstance(result, list) and len(result) > 1 else None
+                            if isinstance(resolved, str) and resolved.startswith(("https://", "http://")):
+                                return _validate_url(resolved)
+                raise PageFetchError("Google News did not return a publisher URL for this article.")
+        except PageFetchError:
+            raise
+        except (httpx.HTTPError, UnicodeError, ValueError) as exc:
+            raise PageFetchError(
+                f"Could not resolve Google News article URL ({type(exc).__name__})."
+            ) from exc
+
     async def fetch(self, url: str) -> FetchedPage:
         current = _validate_url(url)
+        if urlsplit(current).hostname == "news.google.com":
+            current = await self._resolve_google_news_url(current)
         headers = {"User-Agent": "AI-Youtube-Autopilot-Research/0.1 (+public-source-reader)"}
         try:
             async with httpx.AsyncClient(
