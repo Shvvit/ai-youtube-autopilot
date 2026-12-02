@@ -33,7 +33,7 @@ _ALLOWED = {
     "queued": {"running", "cancelled"},
     "running": {"awaiting_approval", "failed", "paused"},
     "awaiting_approval": {"approved", "rejected", "paused"},
-    "approved": {"published", "failed", "paused"},
+    "approved": {"published", "rejected", "failed", "paused"},
     "rejected": set(),
     "published": set(),
     "failed": {"queued"},
