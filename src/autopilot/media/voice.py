@@ -14,7 +14,9 @@ from autopilot.media.captions import build_captions, write_srt
 
 
 class VoiceProvider(Protocol):
-    async def synthesize(self, script: ShortScript, output_dir: Path) -> VoiceArtifact: ...
+    async def synthesize(
+        self, script: ShortScript, output_dir: Path, *, language: str = "Polish"
+    ) -> VoiceArtifact: ...
 
 
 @dataclass(frozen=True)
@@ -38,17 +40,31 @@ class EdgeTTSProvider:
     Availability, quotas, and terms can change; it is not an SLA-backed free API.
     """
 
-    SUPPORTED_VOICES: ClassVar[set[str]] = {"pl-PL-ZofiaNeural", "pl-PL-MarekNeural"}
+    SUPPORTED_VOICES: ClassVar[set[str]] = {
+        "pl-PL-ZofiaNeural", "pl-PL-MarekNeural",
+        "en-US-AriaNeural", "en-US-GuyNeural",
+    }
+    DEFAULT_VOICES: ClassVar[dict[str, str]] = {
+        "Polish": "pl-PL-ZofiaNeural",
+        "English": "en-US-AriaNeural",
+    }
 
-    def __init__(self, voice: str = "pl-PL-ZofiaNeural", rate: str = "+0%") -> None:
-        if voice not in self.SUPPORTED_VOICES:
+    def __init__(self, voice: str | None = None, rate: str = "+0%") -> None:
+        if voice is not None and voice not in self.SUPPORTED_VOICES:
             raise ValueError(f"Unsupported voice: {voice}")
         if rate not in {"-10%", "-5%", "+0%", "+5%", "+10%"}:
             raise ValueError("Voice rate must be one of the supported fixed presets.")
         self.voice = voice
         self.rate = rate
 
-    async def synthesize(self, script: ShortScript, output_dir: Path) -> VoiceArtifact:
+    async def synthesize(
+        self, script: ShortScript, output_dir: Path, *, language: str = "Polish"
+    ) -> VoiceArtifact:
+        voice = self.voice or self.DEFAULT_VOICES.get(language)
+        if voice is None:
+            raise VoiceGenerationError(
+                f"No default Edge TTS voice is configured for language: {language}."
+            )
         try:
             import edge_tts
         except ImportError as exc:
@@ -63,7 +79,7 @@ class EdgeTTSProvider:
         if not narration:
             raise VoiceGenerationError("The script contains no narration text.")
         try:
-            communicate = edge_tts.Communicate(narration, self.voice, rate=self.rate)
+            communicate = edge_tts.Communicate(narration, voice, rate=self.rate)
             await asyncio.wait_for(communicate.save(str(audio_path)), timeout=180)
             if not audio_path.is_file() or audio_path.stat().st_size < 1024:
                 raise VoiceGenerationError("Speech service returned an empty or invalid audio file.")
@@ -87,7 +103,7 @@ class EdgeTTSProvider:
         return VoiceArtifact(
             audio_path=audio_path,
             captions_path=captions_path,
-            voice=self.voice,
+            voice=voice,
             estimated_duration_seconds=script.estimated_seconds,
             duration_seconds=duration,
         )
