@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -79,6 +80,19 @@ class OpenRouterClient:
                 "OPENROUTER_API_KEY contains an invalid control character; recreate the secret without line breaks."
             )
 
+        base_url = urlsplit(self.settings.openrouter_base_url)
+        if (
+            base_url.scheme != "https"
+            or not base_url.hostname
+            or base_url.username is not None
+            or base_url.password is not None
+            or base_url.query
+            or base_url.fragment
+        ):
+            raise OpenRouterError(
+                "OPENROUTER_BASE_URL must be an HTTPS URL without credentials, query, or fragment."
+            )
+
         messages: list[dict[str, str]] = []
         if system:
             messages.append({"role": "system", "content": system})
@@ -99,7 +113,7 @@ class OpenRouterClient:
                 try:
                     async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
                         response = await client.post(
-                            f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions",
+                            f"{base_url.geturl().rstrip('/')}/chat/completions",
                             headers=headers,
                             json=payload,
                         )
