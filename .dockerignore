@@ -7,5 +7,14 @@ __pycache__
 .coverage
 htmlcov
 .env
+.env.*
 data
 tests
+.storage
+renders
+assets/private
+*.sqlite3
+*.db
+*.mp4
+*.mp3
+*.srt
