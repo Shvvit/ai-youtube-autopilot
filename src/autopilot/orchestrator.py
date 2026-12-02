@@ -115,7 +115,7 @@ class AutopilotOrchestrator:
         report = None
         # A weakly sourced top topic should not prevent a better-supported idea
         # from being used. Bound retries to keep free-tier usage predictable.
-        for index, candidate in enumerate(candidates[:5], start=1):
+        for index, candidate in enumerate(candidates[:1], start=1):
             try:
                 candidate_report = await self.fact_checker.check(candidate)
             except (OpenRouterError, ValueError) as exc:
