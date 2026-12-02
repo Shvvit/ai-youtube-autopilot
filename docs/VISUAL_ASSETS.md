@@ -3,7 +3,8 @@
 The Wikimedia Commons provider searches image files and filters to a conservative set of
 reusable license labels (CC0, public domain, CC BY, and CC BY-SA). Search results are only
 candidates: metadata can be incomplete or incorrect, and license obligations vary by work
-and jurisdiction. Every candidate therefore remains marked for human review.
+and jurisdiction. CC0/public-domain-labelled candidates are eligible for automatic selection;
+other allowed licenses remain marked for human review and are not auto-selected.
 
 Downloading requires an explicit `rights_confirmed=True` decision from the caller. The
 download path is restricted to HTTPS files hosted on `upload.wikimedia.org`, raster image
