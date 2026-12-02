@@ -169,3 +169,65 @@ def test_invalid_model_assessment_has_actionable_diagnostic() -> None:
 
     assert "diagnostic-request" in str(exc.value)
     assert "ValidationError" in str(exc.value)
+
+
+def test_google_news_input_urls_are_normalized_to_fetched_publisher_urls() -> None:
+    from datetime import UTC, datetime
+
+    from autopilot.providers.web_pages import FetchedPage
+
+    topic = make_topic()
+    aliases = (
+        "https://news.google.com/rss/articles/first",
+        "https://news.google.com/rss/articles/second",
+    )
+    topic = ResearchedTopic(
+        topic.candidate,
+        tuple(NewsArticle(f"Article {i}", url, "Google News", None) for i, url in enumerate(aliases)),
+        8,
+        8,
+    )
+
+    class AliasFetcher:
+        async def fetch(self, url: str) -> FetchedPage:
+            index = aliases.index(url)
+            host = ("one", "two")[index]
+            return FetchedPage(
+                url=url,
+                final_url=f"https://{host}.example/story",
+                title=f"Publisher {host}",
+                text=TEXT,
+                fetched_at=datetime.now(UTC),
+                status_code=200,
+            )
+
+    class AliasLLM:
+        async def chat(self, prompt: str, *, system: str | None = None):
+            return SimpleNamespace(
+                content=json.dumps({
+                    "assessments": [{
+                        "claim": "The team published a report in 2026.",
+                        "status": "supported",
+                        "confidence": 0.95,
+                        "explanation": "Both independent pages state this.",
+                        "citations": [
+                            {
+                                "source_url": url,
+                                "source_title": "Google News",
+                                "quote": TEXT.strip(),
+                            }
+                            for url in aliases
+                        ],
+                    }]
+                }),
+                model="test-model",
+                request_id="alias-request",
+            )
+
+    report = asyncio.run(FactCheckAgent(AliasLLM(), AliasFetcher()).check(topic))
+    assessment = report.assessments[0]
+    assert assessment.status == "supported"
+    assert {item.source_url for item in assessment.citations} == {
+        "https://one.example/story",
+        "https://two.example/story",
+    }
