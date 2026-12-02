@@ -11,7 +11,7 @@ Status legend: [x] implemented in the repository; [ ] advanced improvements or d
 
 ## Phase 1 — editorial pipeline
 - [x] Topic ideation and deterministic scoring.
-- [x] Google News RSS research and bounded public HTML retrieval.
+- [x] Google News/Bing News RSS research and bounded public HTML retrieval.
 - [x] Claim extraction/assessment with fetched-source URLs and exact-quote validation.
 - [x] Conservative two-host corroboration gate.
 - [x] Evidence-constrained Shorts script generation.
