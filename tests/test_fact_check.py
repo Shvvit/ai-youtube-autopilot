@@ -127,6 +127,15 @@ def test_one_source_never_becomes_supported() -> None:
     assert any("2 are required" in error for error in report.fetch_errors)
 
 
+def test_fact_checker_truncates_overlong_explanations_without_changing_evidence() -> None:
+    from autopilot.agents.fact_check import _normalize_assessment_payload
+
+    original = "A" * 900
+    normalized = _normalize_assessment_payload([{"explanation": original, "claim": "unchanged"}])
+    assert normalized[0]["explanation"] == "A" * 697 + "..."
+    assert normalized[0]["claim"] == "unchanged"
+
+
 def test_evidence_excerpt_is_bounded_and_keeps_complete_words() -> None:
     from autopilot.agents.fact_check import _evidence_excerpt
 
