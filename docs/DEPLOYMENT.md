@@ -86,7 +86,7 @@ runs automatically until configured in the hosting platform.
 ## YouTube
 
 Install the `youtube` extra, complete Google OAuth outside the service, and provide authorized
-user credential JSON as `YOUTUBE_CREDENTIALS_JSON` through a secret manager. The OAuth
+user credential JSON as `YOUTUBE_CREDENTIALS_JSON` through a secret manager. If both publishing and analytics are enabled, the OAuth
 credentials must include YouTube upload and Analytics read scopes. Keep
 `AUTOPILOT_UPLOADS_ENABLED=false` until the channel owner explicitly enables it, and keep
 `AUTOPILOT_REQUIRE_APPROVAL=true`. Uploads are private by default and limited by
