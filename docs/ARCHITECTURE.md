@@ -29,8 +29,9 @@
 
 `queued → running → awaiting_approval → approved → published`
 
+A draft may be rejected while awaiting approval or have its approval revoked before upload.
 A job may fail or pause; failed/paused jobs can be retried. Drafts that fail quality checks
-are not placed in the approval queue. Rejected jobs are terminal in this MVP.
+are not placed in the approval queue. Rejected and published jobs are terminal in this MVP.
 
 ## Deployment model
 
