@@ -67,3 +67,48 @@ def test_script_agent_rejects_unverified_claim_or_source() -> None:
 
     with pytest.raises(ValueError, match="outside the verified evidence"):
         asyncio.run(ScriptAgent(BadLLM()).generate(report))  # type: ignore[arg-type]
+
+
+
+def test_script_agent_recovers_from_markdown_and_invalid_first_response() -> None:
+    report = FactCheckReport(
+        topic="Temat",
+        assessments=(
+            ClaimAssessment(
+                claim="Zespół opublikował raport w 2026 roku.",
+                status="supported",
+                confidence=0.9,
+                explanation="Dwa źródła podają tę informację.",
+                citations=[
+                    Citation(source_url="https://a.example/x", source_title="A", quote="Raport opublikowano w 2026 roku."),
+                    Citation(source_url="https://b.example/x", source_title="B", quote="Raport opublikowano w 2026 roku."),
+                ],
+            ),
+        ),
+        sources=(),
+        fetch_errors=(),
+        model="test",
+    )
+
+    valid = (
+        '{"title":"Raport z 2026 roku","hook":"Czy wiesz, co opublikował zespół?",'
+        '"narration":"Zespół opublikował raport w 2026 roku. To właśnie tę informację '
+        'potwierdzają dwa niezależne źródła. Warto zajrzeć do materiałów i samodzielnie '
+        'sprawdzić szczegóły, zanim wyciągniesz własne wnioski.",'
+        '"closing":"Sprawdź źródła i oceń sam.","estimated_seconds":35,'
+        '"citations":[{"claim":"Zespół opublikował raport w 2026 roku.",'
+        '"source_urls":["https://a.example/x","https://b.example/x"]}]}'
+    )
+
+    class RetryLLM:
+        calls = 0
+
+        async def chat(self, prompt: str, *, system: str | None = None):
+            self.calls += 1
+            content = "Niepoprawna odpowiedź" if self.calls == 1 else f"Gotowe:\n```json\n{valid}\n```"
+            return type("Result", (), {"content": content, "model": "test"})()
+
+    llm = RetryLLM()
+    script = asyncio.run(ScriptAgent(llm).generate(report))  # type: ignore[arg-type]
+    assert script.title == "Raport z 2026 roku"
+    assert llm.calls == 2
