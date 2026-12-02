@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from autopilot.jobs import SQLiteJobStore
 from autopilot.service import ServiceRuntime, create_app
+from autopilot.config import Settings
+from autopilot.publishing import YouTubePublisher
 
 
 class FakeOrchestrator:
@@ -46,6 +48,10 @@ def test_control_api_auth_and_job_creation(tmp_path: Path):
     assert preview.status_code == 200 and preview.content == b"test mp4 bytes"
     assert client.post("/api/jobs/" + job_id + "/approve",
                        headers={"Authorization": "Bearer " + token}).json()["status"] == "approved"
+    assert client.post(
+        "/api/jobs/" + job_id + "/reject",
+        headers={"Authorization": "Bearer " + token},
+    ).json()["status"] == "rejected"
     assert client.get("/api/analytics", headers={"Authorization": "Bearer " + token}).json()
     assert client.get("/health").json()["status"] == "ok"
     invalid_language = client.post(
@@ -71,3 +77,24 @@ def test_api_rejects_approval_before_job_is_ready(tmp_path: Path):
         headers={"Authorization": "Bearer " + token},
     )
     assert response.status_code == 409
+
+
+def test_publish_disabled_returns_service_unavailable(tmp_path: Path):
+    token = "z" * 32
+    store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    runtime = ServiceRuntime(store, FakeOrchestrator(), tmp_path / "outputs", token)
+    job = store.create(str(tmp_path / "outputs"))
+    store.transition(job.id, "running")
+    video = tmp_path / "short.mp4"
+    video.write_bytes(b"mp4")
+    store.transition(job.id, "awaiting_approval", video_path=str(video))
+    store.transition(job.id, "approved")
+    publisher = YouTubePublisher(Settings(), tmp_path / "quota.sqlite3")
+    client = TestClient(create_app(runtime, publisher=publisher))
+
+    response = client.post(
+        "/api/jobs/" + job.id + "/publish",
+        headers={"Authorization": "Bearer " + token},
+    )
+    assert response.status_code == 503
+    assert "disabled" in response.json()["detail"].lower()
