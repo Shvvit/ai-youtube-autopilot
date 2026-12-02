@@ -48,15 +48,18 @@ class StoryboardAgent:
             "Split the supplied narration into 3–8 sequential scenes. Preserve the wording "
             "and meaning; do not add facts, names, dates, numbers, or claims. Each scene must "
             "contain a contiguous narration excerpt, a concise stock-footage/photo search query, "
-            "and a visual direction. For factual scenes, claim_refs must exactly match supplied verified claim strings. For a hook, transition, or call-to-action scene that contains no factual claim, use an empty claim_refs list. Never invent a claim just to fill the list. "
+            "and a visual direction. For factual scenes, claim_refs must contain only IDs "
+            "from the supplied verified-claims list. For a hook, transition, or "
+            "call-to-action scene that contains no factual claim, use an empty claim_refs "
+            "list. Never invent a claim just to fill the list. "
             "Durations should sum to approximately the script's estimated_seconds. Return exactly "
             "one JSON object, without markdown or surrounding prose, in this shape: "
             '{"title":"...","scenes":[{"scene_number":1,"narration":"exact excerpt",'
             '"duration_seconds":10,"visual_query":"...","visual_direction":"...",'
             '"claim_refs":["C1"]}]}. Use 3–8 scenes, sequential numbers, '
             "and durations totalling approximately the requested length. For claim_refs, "
-            "use only the short reference IDs (such as C1) shown beside the verified claims. "
-            "Never write the claim text, paraphrase it, or invent an ID."
+            "use only short reference IDs (such as C1) shown beside the verified claims. "
+            "Never write claim text, paraphrase claims, or invent an ID."
         )
         full_narration = f"{script.hook} {script.narration} {script.closing}"
         claim_payload = json.dumps(
