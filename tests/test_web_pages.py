@@ -101,7 +101,7 @@ def test_fetch_resolves_google_news_rss_link_before_fetching_publisher() -> None
         if request.method == "POST" and request.url.host == "news.google.com":
             payload = json.dumps([None, publisher_url])
             response = [[["wrb.fr", "Fbv4je", payload, None, None, None, "generic"]]]
-            return httpx.Response(200, text=")]}'\\n" + json.dumps(response))
+            return httpx.Response(200, text=")]}'\n" + json.dumps(response))
         if request.method == "GET" and request.url.host == "publisher.example":
             return httpx.Response(
                 200,
