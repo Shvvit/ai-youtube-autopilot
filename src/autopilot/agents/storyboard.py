@@ -53,7 +53,7 @@ class StoryboardAgent:
             "one JSON object, without markdown or surrounding prose, in this shape: "
             '{"title":"...","scenes":[{"scene_number":1,"narration":"exact excerpt",'
             '"duration_seconds":10,"visual_query":"...","visual_direction":"...",'
-            '"claim_refs":["EXACT verified claim"]}]}. Use 3–8 scenes, sequential numbers, '
+            '"claim_refs":["C1"]}]}. Use 3–8 scenes, sequential numbers, '
             "and durations totalling approximately the requested length. For claim_refs, "
             "use only the short reference IDs (such as C1) shown beside the verified claims. "
             "Never write the claim text, paraphrase it, or invent an ID."
@@ -63,7 +63,10 @@ class StoryboardAgent:
             f"Estimated duration: {script.estimated_seconds} seconds\n"
             f"Title: {script.title}\nFull narration: {full_narration}\n"
             f"Verified claims (use these IDs in claim_refs): "
-            f"{json.dumps([{'id': key, 'claim': value} for key, value in claim_ids.items()], ensure_ascii=False)}"
+            f"{json.dumps(
+                [{'id': key, 'claim': value} for key, value in claim_ids.items()],
+                ensure_ascii=False,
+            )}"
         )
 
         last_error = "Unknown storyboard validation error."
@@ -73,9 +76,9 @@ class StoryboardAgent:
                 prompt += (
                     "\n\nYour previous response was invalid: "
                     f"{last_error}. Return a complete corrected JSON object. "
-                    "Keep all narration as exact excerpts. Copy claim_refs character-for-character from "
-                    "the Verified claims list (for example C1). Do not write claim text or "
-                    "invent reference IDs."
+                    "Keep all narration as exact excerpts. Use only claim reference IDs from "
+                    "the Verified claims list (for example C1). Do not write claim text "
+                    "or invent reference IDs."
                 )
             result = await self.client.chat(prompt, system=system)
             try:
