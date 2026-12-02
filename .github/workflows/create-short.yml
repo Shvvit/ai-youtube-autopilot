@@ -82,12 +82,12 @@ jobs:
           token="$AUTOPILOT_API_TOKEN"
           if [ -z "$token" ]; then
             token="$(openssl rand -hex 32)"
-          elif [ "${#token}" -lt 24 ]; then
-            echo "::error::AUTOPILOT_API_TOKEN must contain at least 24 characters."
+          if [[ ! "$token" =~ ^[A-Za-z0-9._~-]{24,256}$ ]]; then
+            echo "::error::AUTOPILOT_API_TOKEN must be 24–256 characters using only letters, numbers, dot, underscore, tilde or hyphen."
             exit 1
           fi
           echo "::add-mask::$token"
-          echo "token=$token" >> "$GITHUB_OUTPUT"
+          printf 'token=%s\n' "$token" >> "$GITHUB_OUTPUT"
 
       - name: Run one cloud production job
         shell: bash
