@@ -27,7 +27,7 @@ from autopilot.service import ServiceRuntime, create_app
 
 def build_app():
     settings = get_settings()
-    api_token = settings.api_token or ""
+    api_token = settings.api_token.get_secret_value() if settings.api_token else ""
     database_path = Path(settings.database_path)
     output_root = Path(settings.output_dir)
     output_root.mkdir(parents=True, exist_ok=True)
