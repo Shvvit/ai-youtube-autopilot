@@ -34,9 +34,14 @@ class OpenRouterClient:
         self.timeout_seconds = timeout_seconds
 
     async def chat(self, prompt: str, *, system: str | None = None) -> ChatResult:
-        if not self.settings.openrouter_api_key:
+        api_key = (self.settings.openrouter_api_key or "").strip()
+        if not api_key:
             raise OpenRouterNotConfigured(
                 "OPENROUTER_API_KEY is not set; configure it in deployment secrets."
+            )
+        if any(ord(char) < 32 or ord(char) == 127 for char in api_key):
+            raise OpenRouterNotConfigured(
+                "OPENROUTER_API_KEY contains an invalid control character; recreate the secret without line breaks."
             )
 
         messages: list[dict[str, str]] = []
@@ -44,7 +49,7 @@ class OpenRouterClient:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         headers = {
-            "Authorization": f"Bearer {self.settings.openrouter_api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "X-Title": self.settings.openrouter_app_title,
         }
