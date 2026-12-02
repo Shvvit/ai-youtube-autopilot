@@ -92,7 +92,12 @@ class FFmpegRenderer:
 
         output_dir.mkdir(parents=True, exist_ok=True)
         output_path = output_dir / "short.mp4"
-        subtitle_filter = f"subtitles='{self._filter_path(voice.captions_path)}'"
+        subtitle_filter = (
+            f"subtitles='{self._filter_path(voice.captions_path)}':"
+            "force_style='FontName=DejaVu Sans,FontSize=54,Bold=1,"
+            "Outline=3,Shadow=1,Alignment=2,MarginV=190,"
+            "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010'"
+        )
         visual_assets = [asset for asset in (scene_assets or [background]) if asset is not None]
 
         if scene_assets is None:
@@ -112,7 +117,10 @@ class FFmpegRenderer:
                 ]
             command += ["-map", "0:v:0", "-map", "1:a:0"]
         else:
-            scene_duration = duration_seconds / len(scene_assets)
+            transition_seconds = 0.35
+            scene_duration = (
+                duration_seconds + (len(scene_assets) - 1) * transition_seconds
+            ) / len(scene_assets)
             command = [self.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y"]
             filters = []
             video_labels = []
@@ -128,21 +136,40 @@ class FFmpegRenderer:
                         f"{scene_duration:.3f}", "-i", str(asset.path),
                     ]
                 label = f"scene{index}"
+                zoom = (
+                    "min(zoom+0.0007,1.10)"
+                    if index % 2 == 0
+                    else "if(eq(on,0),1.10,max(zoom-0.0007,1.0))"
+                )
+                x_expr = (
+                    "iw/2-(iw/zoom/2)"
+                    if index % 2 == 0
+                    else "iw/2-(iw/zoom/2)+12*sin(on/45)"
+                )
                 filters.append(
                     f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
                     "crop=1080:1920,setsar=1,"
-                    "zoompan=z='min(zoom+0.0008,1.12)':"
-                    "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                    f"zoompan=z='{zoom}':x='{x_expr}':"
+                    "y='ih/2-(ih/zoom/2)':"
                     f"d=1:s=1080x1920:fps=30,trim=duration={scene_duration:.3f},"
-                    f"setpts=PTS-STARTPTS[{label}]"
+                    f"settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p[{label}]"
                 )
                 video_labels.append(f"[{label}]")
+
+            current_label = video_labels[0]
+            for index in range(1, len(video_labels)):
+                next_label = f"xfade{index}"
+                offset = index * (scene_duration - transition_seconds)
+                filters.append(
+                    f"{current_label}{video_labels[index]}"
+                    f"xfade=transition=fade:duration={transition_seconds:.2f}:"
+                    f"offset={offset:.3f}[{next_label}]"
+                )
+                current_label = f"[{next_label}]"
+
             audio_index = len(scene_assets)
             command += ["-i", str(voice.audio_path)]
-            filters.append(
-                "".join(video_labels) + f"concat=n={len(scene_assets)}:v=1:a=0[vbase]"
-            )
-            filters.append(f"[vbase]{subtitle_filter}[vout]")
+            filters.append(f"{current_label}{subtitle_filter}[vout]")
             command += [
                 "-filter_complex", ";".join(filters), "-map", "[vout]",
                 "-map", f"{audio_index}:a:0",
