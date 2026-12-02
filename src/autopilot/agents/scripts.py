@@ -51,7 +51,7 @@ def _extract_json(value: str) -> str:
 class ScriptAgent:
     """Create a 30–60 second Polish Short using only supported, cited claims."""
 
-    def __init__(self, client: OpenRouterClient, *, max_attempts: int = 3) -> None:
+    def __init__(self, client: OpenRouterClient, *, max_attempts: int = 1) -> None:
         if not 1 <= max_attempts <= 4:
             raise ValueError("max_attempts must be between 1 and 4")
         self.client = client
