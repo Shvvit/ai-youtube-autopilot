@@ -54,10 +54,17 @@ class VideoQualityChecker:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
                 raise QualityCheckError("Production manifest is missing or invalid.") from exc
-            for asset in manifest.get("visual_assets", []):
+            assets = manifest.get("visual_assets", [])
+            scene_count = int(manifest.get("scene_count", 0))
+            if not assets or scene_count < 1 or len(assets) != scene_count:
+                raise QualityCheckError(
+                    "Every rendered scene must have a licensed visual asset; "
+                    "blank or partially illustrated Shorts are rejected."
+                )
+            for asset in assets:
                 if not asset.get("rights_confirmed") or not asset.get("license") or not asset.get("attribution"):
                     raise QualityCheckError("A visual asset is missing confirmed rights metadata.")
-            checks.append("visual asset rights metadata valid")
+            checks.append("all scenes have licensed visual assets")
         if shutil.which(self.ffprobe_path) is None and not Path(self.ffprobe_path).is_file():
             raise QualityCheckError("ffprobe is not installed on this worker.")
         command = [
