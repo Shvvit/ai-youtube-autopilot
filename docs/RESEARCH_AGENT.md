@@ -16,7 +16,7 @@ The Research Agent accepts the ranked ideas from the Topic Idea Agent, searches 
 - RSS coverage is not comprehensive web search and is not YouTube trend analytics.
 - The number of articles is not proof of audience demand or factual truth.
 - Search snippets and RSS metadata are untrusted leads. A later Fact Checker must open primary sources, compare claims, and record citations before scripting.
-- Google News RSS is a public endpoint, not a guaranteed SLA. Network failures stop the research task visibly; there is no silent fabricated fallback.
+- Google News RSS is tried first; Bing News RSS is used as a fallback or merged source when needed. Neither endpoint is a guaranteed SLA. Network failures are recorded; no articles or facts are fabricated.
 - The agent does not publish, download media, or execute page content.
 
 ## Example
