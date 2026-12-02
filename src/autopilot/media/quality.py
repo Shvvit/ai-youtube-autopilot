@@ -54,15 +54,32 @@ class VideoQualityChecker:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
                 raise QualityCheckError("Production manifest is missing or invalid.") from exc
-            assets = manifest.get("visual_assets", [])
-            scene_count = int(manifest.get("scene_count", 0))
-            if not assets or scene_count < 1 or len(assets) != scene_count:
+            assets = manifest.get("visual_assets", []) if isinstance(manifest, dict) else None
+            try:
+                scene_count = int(manifest.get("scene_count", 0)) if isinstance(manifest, dict) else 0
+            except (TypeError, ValueError):
+                scene_count = 0
+            if (
+                not isinstance(assets, list)
+                or not assets
+                or scene_count < 1
+                or len(assets) != scene_count
+            ):
                 raise QualityCheckError(
                     "Every rendered scene must have a licensed visual asset; "
                     "blank or partially illustrated Shorts are rejected."
                 )
             for asset in assets:
-                if not asset.get("rights_confirmed") or not asset.get("license") or not asset.get("attribution"):
+                if (
+                    not isinstance(asset, dict)
+                    or asset.get("rights_confirmed") is not True
+                    or not isinstance(asset.get("license"), str)
+                    or not asset["license"].strip()
+                    or not isinstance(asset.get("attribution"), str)
+                    or not asset["attribution"].strip()
+                    or not isinstance(asset.get("source_url"), str)
+                    or not asset["source_url"].startswith("https://")
+                ):
                     raise QualityCheckError("A visual asset is missing confirmed rights metadata.")
             checks.append("all scenes have licensed visual assets")
         if shutil.which(self.ffprobe_path) is None and not Path(self.ffprobe_path).is_file():
