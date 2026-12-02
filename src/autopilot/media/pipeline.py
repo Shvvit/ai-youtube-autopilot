@@ -66,8 +66,23 @@ class ProductionPipeline:
                 json.dumps(storyboard.model_dump(mode="json"), ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
-        if scene_assets is None and storyboard is not None and self.visual_agent is not None:
-            scene_assets = await self.visual_agent.select(storyboard, output_dir / "assets")
+        if storyboard is not None:
+            if self.visual_agent is None:
+                raise ValueError("Visual asset selection is required when a storyboard is enabled.")
+            if scene_assets is None:
+                scene_assets = await self.visual_agent.select(storyboard, output_dir / "assets")
+            if len(scene_assets) != len(storyboard.scenes):
+                raise ValueError("Scene asset count must match the generated storyboard.")
+            missing_scenes = [
+                scene.scene_number
+                for scene, asset in zip(storyboard.scenes, scene_assets)
+                if asset is None
+            ]
+            if missing_scenes:
+                raise ValueError(
+                    "Cannot render a visually incomplete Short; no licensed visual asset "
+                    f"was found for scene(s): {missing_scenes}."
+                )
         if scene_assets is not None:
             if storyboard is None:
                 raise ValueError("Scene assets require an enabled storyboard agent.")
