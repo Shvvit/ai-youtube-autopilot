@@ -42,3 +42,13 @@ def test_failed_job_can_be_retried_but_published_job_is_terminal(tmp_path: Path)
     store.transition(job.id, "published")
     with pytest.raises(JobTransitionError):
         store.transition(job.id, "queued")
+
+
+def test_approved_job_can_be_rejected_before_publication(tmp_path: Path):
+    store = SQLiteJobStore(tmp_path / "jobs.sqlite3")
+    job = store.create("/output")
+    store.transition(job.id, "running")
+    store.transition(job.id, "awaiting_approval")
+    store.transition(job.id, "approved")
+    rejected = store.transition(job.id, "rejected")
+    assert rejected.status == "rejected"
