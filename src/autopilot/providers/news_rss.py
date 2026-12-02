@@ -5,6 +5,7 @@ that a subject is trending. Results must be opened and checked before scripting.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -31,7 +32,7 @@ class NewsSearchError(RuntimeError):
 
 
 class GoogleNewsRSSProvider:
-    """Search Google News RSS without an API key."""
+    """Search Google News RSS without an API key, with bounded transient retries."""
 
     def __init__(
         self,
@@ -39,10 +40,18 @@ class GoogleNewsRSSProvider:
         base_url: str = GOOGLE_NEWS_RSS_URL,
         timeout_seconds: float = 20.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        max_attempts: int = 3,
+        retry_delay_seconds: float = 0.75,
     ) -> None:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        if retry_delay_seconds < 0:
+            raise ValueError("retry_delay_seconds cannot be negative")
         self.base_url = base_url
         self.timeout_seconds = timeout_seconds
         self.transport = transport
+        self.max_attempts = max_attempts
+        self.retry_delay_seconds = retry_delay_seconds
 
     async def search(
         self,
@@ -63,19 +72,60 @@ class GoogleNewsRSSProvider:
             "gl": country,
             "ceid": f"{country}:{language}",
         }
-        try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_seconds, transport=self.transport
-            ) as client:
-                response = await client.get(self.base_url, params=params)
-                response.raise_for_status()
-                root = ElementTree.fromstring(response.content)
-        except (httpx.HTTPError, ElementTree.ParseError) as exc:
-            raise NewsSearchError("News RSS search failed.") from exc
+        headers = {
+            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+            "User-Agent": "Mozilla/5.0 (compatible; AIYouTubeAutopilot/0.1; +https://github.com/Shvvit/ai-youtube-autopilot)",
+        }
+        last_error: Exception | None = None
+        root = None
+
+        async with httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            transport=self.transport,
+            follow_redirects=True,
+            headers=headers,
+        ) as client:
+            for attempt in range(1, self.max_attempts + 1):
+                try:
+                    response = await client.get(self.base_url, params=params)
+                    response.raise_for_status()
+                    root = ElementTree.fromstring(response.content)
+                    break
+                except httpx.HTTPStatusError as exc:
+                    last_error = exc
+                    status = exc.response.status_code
+                    retryable = status == 429 or status >= 500
+                    if not retryable or attempt == self.max_attempts:
+                        raise NewsSearchError(
+                            f"Google News RSS returned HTTP {status} "
+                            f"for query {query[:100]!r}."
+                        ) from exc
+                except (httpx.RequestError, ElementTree.ParseError) as exc:
+                    last_error = exc
+                    if attempt == self.max_attempts:
+                        detail = (
+                            f"invalid XML ({type(exc).__name__})"
+                            if isinstance(exc, ElementTree.ParseError)
+                            else f"network error ({type(exc).__name__}: {exc})"
+                        )
+                        raise NewsSearchError(
+                            f"Google News RSS {detail} for query {query[:100]!r} "
+                            f"after {self.max_attempts} attempts."
+                        ) from exc
+
+                if self.retry_delay_seconds:
+                    await asyncio.sleep(self.retry_delay_seconds * (2 ** (attempt - 1)))
+
+        if root is None:
+            raise NewsSearchError(
+                f"Google News RSS request failed for query {query[:100]!r}: {last_error}"
+            )
 
         channel = root.find("channel")
         if channel is None:
-            raise NewsSearchError("News RSS response did not contain a channel.")
+            raise NewsSearchError(
+                f"Google News RSS returned XML without an RSS channel for query {query[:100]!r}."
+            )
 
         articles: list[NewsArticle] = []
         for item in channel.findall("item")[:limit]:
