@@ -49,3 +49,81 @@ def test_openrouter_rejects_control_characters_in_api_key() -> None:
     client = OpenRouterClient(Settings(_env_file=None, OPENROUTER_API_KEY="test\nkey"))
     with pytest.raises(OpenRouterNotConfigured, match="control character"):
         asyncio.run(client.chat("hello"))
+
+
+def test_openrouter_retries_empty_response_and_joins_text_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    class FakeResponse:
+        def __init__(self, content: object) -> None:
+            self.content = content
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return {
+                "choices": [{"message": {"content": self.content}}],
+                "model": "test-model",
+                "id": "test-request",
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float) -> None:
+            self.timeout = timeout
+
+        async def __aenter__(self) -> Self:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, *, headers: dict[str, str], json: dict[str, object]):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return FakeResponse(None)
+            return FakeResponse([{"type": "text", "text": "valid response"}])
+
+    async def no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr("autopilot.providers.openrouter.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("autopilot.providers.openrouter.asyncio.sleep", no_wait)
+    settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
+    result = asyncio.run(OpenRouterClient(settings, max_attempts=2).chat("hello"))
+
+    assert calls == 2
+    assert result.content == "valid response"
+    assert result.request_id == "test-request"
+
+
+def test_openrouter_fails_after_bounded_empty_responses(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return {"choices": [{"message": {"content": None}}], "model": "empty-model"}
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float) -> None:
+            self.timeout = timeout
+
+        async def __aenter__(self) -> Self:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, *, headers: dict[str, str], json: dict[str, object]) -> FakeResponse:
+            return FakeResponse()
+
+    async def no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr("autopilot.providers.openrouter.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("autopilot.providers.openrouter.asyncio.sleep", no_wait)
+    settings = Settings(_env_file=None, OPENROUTER_API_KEY="test-key")
+    with pytest.raises(Exception, match="empty or non-text"):
+        asyncio.run(OpenRouterClient(settings, max_attempts=2).chat("hello"))
