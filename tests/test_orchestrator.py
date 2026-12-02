@@ -145,7 +145,10 @@ def test_orchestrator_continues_after_transient_model_failure(tmp_path: Path):
             return supported_report(researched)
 
     checker = FlakyFactChecker()
-    runner = AutopilotOrchestrator(FakeTopics(), FakeResearch(), checker, FakeProduction())
+    runner = AutopilotOrchestrator(
+        FakeTopics(), FakeResearch(), checker, FakeProduction(),
+        max_fact_check_candidates=2,
+    )
     result = asyncio.run(runner.run(tmp_path / "job"))
 
     assert checker.calls == 2
