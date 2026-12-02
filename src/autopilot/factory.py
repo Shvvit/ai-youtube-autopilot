@@ -1,7 +1,6 @@
 """Environment-driven production assembly for the remote API worker."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from autopilot.agents.fact_check import FactCheckAgent
@@ -28,9 +27,9 @@ from autopilot.service import ServiceRuntime, create_app
 
 def build_app():
     settings = get_settings()
-    api_token = os.environ.get("AUTOPILOT_API_TOKEN", "")
-    database_path = Path(os.environ.get("AUTOPILOT_DATABASE_PATH", "data/jobs.sqlite3"))
-    output_root = Path(os.environ.get("AUTOPILOT_OUTPUT_DIR", "data/jobs"))
+    api_token = settings.api_token or ""
+    database_path = Path(settings.database_path)
+    output_root = Path(settings.output_dir)
     output_root.mkdir(parents=True, exist_ok=True)
 
     llm = OpenRouterClient(settings)
