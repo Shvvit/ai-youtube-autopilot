@@ -47,7 +47,10 @@ class YouTubePublisher:
             raise PublishingError(
                 "Install the optional YouTube dependencies: pip install -e '.[youtube]'."
             ) from exc
-        if not self.settings.youtube_credentials_json:
+        if (
+            not self.settings.youtube_credentials_json
+            or not self.settings.youtube_credentials_json.get_secret_value().strip()
+        ):
             raise PublishingError("YOUTUBE_CREDENTIALS_JSON is not configured.")
         try:
             credentials = Credentials.from_authorized_user_info(
