@@ -15,7 +15,8 @@ def test_quality_checker_validates_streams_vertical_video_and_duration(tmp_path,
     manifest.write_text(json.dumps({
         "scene_count": 1,
         "visual_assets": [{
-            "rights_confirmed": True, "license": "CC0", "attribution": "Test creator"
+            "rights_confirmed": True, "license": "CC0", "attribution": "Test creator",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Test.jpg"
         }],
     }), encoding="utf-8")
     monkeypatch.setattr("autopilot.media.quality.shutil.which", lambda _: "/usr/bin/ffprobe")
@@ -60,4 +61,21 @@ def test_quality_checker_rejects_empty_visual_manifest(tmp_path, monkeypatch):
     video.write_bytes(b"x" * 12000)
     manifest.write_text(json.dumps({"scene_count": 3, "visual_assets": []}), encoding="utf-8")
     with pytest.raises(QualityCheckError, match="Every rendered scene"):
+        VideoQualityChecker().check(video, manifest_path=manifest)
+
+
+def test_quality_checker_rejects_non_boolean_rights_confirmation(tmp_path):
+    video = tmp_path / "short.mp4"
+    manifest = tmp_path / "production-manifest.json"
+    video.write_bytes(b"x" * 12000)
+    manifest.write_text(json.dumps({
+        "scene_count": 1,
+        "visual_assets": [{
+            "rights_confirmed": "true",
+            "license": "CC0",
+            "attribution": "Test creator",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Test.jpg",
+        }],
+    }), encoding="utf-8")
+    with pytest.raises(QualityCheckError, match="confirmed rights metadata"):
         VideoQualityChecker().check(video, manifest_path=manifest)
