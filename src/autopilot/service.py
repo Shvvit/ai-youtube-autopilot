@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from autopilot.jobs import JobTransitionError, SQLiteJobStore
 from autopilot.orchestrator import AutopilotOrchestrator
@@ -18,7 +18,7 @@ except ImportError as exc:  # pragma: no cover - optional service extra
 
 
 class CreateJobRequest(BaseModel):
-    language: str = Field(default="Polish", min_length=2, max_length=30)
+    language: Literal["Polish", "English"] = "Polish"
 
 
 class ServiceRuntime:
