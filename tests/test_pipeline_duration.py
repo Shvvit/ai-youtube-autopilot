@@ -19,7 +19,7 @@ class FakeVoiceProvider:
     def __init__(self, duration):
         self.duration = duration
 
-    async def synthesize(self, script, output_dir):
+    async def synthesize(self, script, output_dir, *, language="Polish"):
         output_dir.mkdir(parents=True, exist_ok=True)
         return SimpleNamespace(
             audio_path=output_dir / "narration.mp3",
