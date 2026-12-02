@@ -148,6 +148,13 @@ jobs:
                   print(f"Draft ready: {destination}")
                   break
               if status in {"failed", "paused", "cancelled", "rejected"}:
+                  job_dir = Path(os.environ["AUTOPILOT_OUTPUT_DIR"]) / job_id
+                  if job_dir.is_dir():
+                      shutil.copytree(job_dir, Path("artifacts/diagnostics"), dirs_exist_ok=True)
+                  (Path("artifacts") / "job.json").write_text(
+                      json.dumps(job, ensure_ascii=False, indent=2),
+                      encoding="utf-8",
+                  )
                   raise SystemExit(f"Production job ended with status={status}: {job.get('error')}")
               time.sleep(20)
           else:
