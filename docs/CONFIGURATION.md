@@ -27,8 +27,9 @@ blocked before a request is sent. Availability and free-tier quotas can change.
 - `AUTOPILOT_REQUIRE_APPROVAL=true`: explicit human approval required.
 - `AUTOPILOT_MAX_DAILY_UPLOADS=2`: maximum upload count, not a target.
 
-OAuth credentials need YouTube upload and Analytics read scopes. Re-authorize if access is
-expired or revoked. Never place the JSON in the repository.
+When both publishing and analytics are enabled, OAuth credentials need YouTube upload and
+Analytics read scopes. The analytics adapter itself requests read-only scopes. Re-authorize if
+access is expired or revoked. Never place the JSON in the repository.
 
 ## Optional packages
 
