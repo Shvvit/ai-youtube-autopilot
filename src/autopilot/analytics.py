@@ -32,7 +32,6 @@ class YouTubeAnalyticsReader:
                 scopes=[
                     "https://www.googleapis.com/auth/yt-analytics.readonly",
                     "https://www.googleapis.com/auth/youtube.readonly",
-                    "https://www.googleapis.com/auth/youtube.upload",
                 ],
             )
             if not credentials.valid and credentials.expired and credentials.refresh_token:
