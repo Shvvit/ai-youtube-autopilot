@@ -165,3 +165,23 @@ def test_custom_feed_does_not_call_default_fallback() -> None:
     )
     assert asyncio.run(provider.search("test")) == []
     assert calls == ["rss.example"]
+
+
+def test_google_news_skips_bing_when_google_already_fills_the_limit() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host or "")
+        if request.url.host == "news.google.com":
+            return httpx.Response(200, content=RSS)
+        raise AssertionError("Bing should not be queried when Google fills the result limit.")
+
+    provider = GoogleNewsRSSProvider(
+        transport=httpx.MockTransport(handler),
+        max_attempts=1,
+        retry_delay_seconds=0,
+    )
+    articles = asyncio.run(provider.search("test", limit=1))
+
+    assert len(articles) == 1
+    assert calls == ["news.google.com"]
