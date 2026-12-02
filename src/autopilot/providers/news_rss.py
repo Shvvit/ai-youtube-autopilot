@@ -1,7 +1,7 @@
-"""Small, keyless Google News RSS search provider.
+"""Keyless news RSS discovery with Google News and Bing News fallback.
 
-This is a lightweight discovery signal, not a complete web search engine or proof
-that a subject is trending. Results must be opened and checked before scripting.
+RSS results are discovery leads only. Every factual claim must still pass
+independent publisher fetching and citation validation before scripting.
 """
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from xml.etree import ElementTree
 
 import httpx
 
 
 GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
+BING_NEWS_RSS_URL = "https://www.bing.com/news/search"
 
 
 @dataclass(frozen=True)
@@ -28,16 +29,17 @@ class NewsArticle:
 
 
 class NewsSearchError(RuntimeError):
-    """Raised when the RSS provider cannot return usable search results."""
+    """Raised when all configured RSS providers fail."""
 
 
 class GoogleNewsRSSProvider:
-    """Search Google News RSS without an API key, with bounded transient retries."""
+    """Search Google News first, then Bing News when Google is empty or unavailable."""
 
     def __init__(
         self,
         *,
         base_url: str = GOOGLE_NEWS_RSS_URL,
+        fallback_url: str | None = BING_NEWS_RSS_URL,
         timeout_seconds: float = 20.0,
         transport: httpx.AsyncBaseTransport | None = None,
         max_attempts: int = 3,
@@ -48,6 +50,7 @@ class GoogleNewsRSSProvider:
         if retry_delay_seconds < 0:
             raise ValueError("retry_delay_seconds cannot be negative")
         self.base_url = base_url
+        self.fallback_url = fallback_url if base_url == GOOGLE_NEWS_RSS_URL else None
         self.timeout_seconds = timeout_seconds
         self.transport = transport
         self.max_attempts = max_attempts
@@ -66,90 +69,119 @@ class GoogleNewsRSSProvider:
         if not 1 <= limit <= 20:
             raise ValueError("limit must be between 1 and 20")
 
-        params = {
-            "q": query.strip(),
-            "hl": language,
-            "gl": country,
-            "ceid": f"{country}:{language}",
-        }
         headers = {
             "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
             "User-Agent": "Mozilla/5.0 (compatible; AIYouTubeAutopilot/0.1; +https://github.com/Shvvit/ai-youtube-autopilot)",
         }
-        last_error: Exception | None = None
-        root = None
+        feeds: list[tuple[str, dict[str, str]]] = [
+            (self.base_url, {
+                "q": query.strip(),
+                "hl": language,
+                "gl": country,
+                "ceid": f"{country}:{language}",
+            })
+        ]
+        if self.fallback_url:
+            feeds.append((self.fallback_url, {
+                "q": query.strip(),
+                "format": "rss",
+                "setmkt": f"{language}-{country}",
+            }))
 
+        failures: list[str] = []
         async with httpx.AsyncClient(
             timeout=self.timeout_seconds,
             transport=self.transport,
             follow_redirects=True,
             headers=headers,
         ) as client:
-            for attempt in range(1, self.max_attempts + 1):
-                try:
-                    response = await client.get(self.base_url, params=params)
-                    response.raise_for_status()
-                    root = ElementTree.fromstring(response.content)
-                    break
-                except httpx.HTTPStatusError as exc:
-                    last_error = exc
-                    status = exc.response.status_code
-                    retryable = status == 429 or status >= 500
-                    if not retryable or attempt == self.max_attempts:
-                        raise NewsSearchError(
-                            f"Google News RSS returned HTTP {status} "
-                            f"for query {query[:100]!r}."
-                        ) from exc
-                except (httpx.RequestError, ElementTree.ParseError) as exc:
-                    last_error = exc
-                    if attempt == self.max_attempts:
-                        detail = (
-                            f"invalid XML ({type(exc).__name__})"
-                            if isinstance(exc, ElementTree.ParseError)
-                            else f"network error ({type(exc).__name__}: {exc})"
+            for feed_url, params in feeds:
+                root = None
+                last_error: Exception | None = None
+                for attempt in range(1, self.max_attempts + 1):
+                    try:
+                        response = await client.get(feed_url, params=params)
+                        response.raise_for_status()
+                        root = ElementTree.fromstring(response.content)
+                        break
+                    except httpx.HTTPStatusError as exc:
+                        last_error = exc
+                        status = exc.response.status_code
+                        if status != 429 and status < 500:
+                            failures.append(f"{urlparse(feed_url).netloc}: HTTP {status}")
+                            break
+                    except (httpx.RequestError, ElementTree.ParseError) as exc:
+                        last_error = exc
+                    if attempt < self.max_attempts and self.retry_delay_seconds:
+                        await asyncio.sleep(self.retry_delay_seconds * (2 ** (attempt - 1)))
+
+                if root is None:
+                    if last_error is not None:
+                        failures.append(
+                            f"{urlparse(feed_url).netloc}: {type(last_error).__name__}"
                         )
-                        raise NewsSearchError(
-                            f"Google News RSS {detail} for query {query[:100]!r} "
-                            f"after {self.max_attempts} attempts."
-                        ) from exc
+                    continue
 
-                if self.retry_delay_seconds:
-                    await asyncio.sleep(self.retry_delay_seconds * (2 ** (attempt - 1)))
+                channel = root.find("channel")
+                if channel is None:
+                    failures.append(f"{urlparse(feed_url).netloc}: RSS channel missing")
+                    continue
 
-        if root is None:
+                articles = _parse_articles(channel, limit)
+                if articles:
+                    return articles
+
+        if failures and len(failures) == len(feeds):
             raise NewsSearchError(
-                f"Google News RSS request failed for query {query[:100]!r}: {last_error}"
+                f"News RSS providers failed for query {query[:100]!r}: "
+                + "; ".join(failures)
             )
+        return []
 
-        channel = root.find("channel")
-        if channel is None:
-            raise NewsSearchError(
-                f"Google News RSS returned XML without an RSS channel for query {query[:100]!r}."
-            )
 
-        articles: list[NewsArticle] = []
-        for item in channel.findall("item")[:limit]:
-            title = (item.findtext("title") or "").strip()
-            url = (item.findtext("link") or "").strip()
-            if not title or not url:
-                continue
-            source_element = item.find("source")
-            source = (source_element.text or "").strip() if source_element is not None else None
-            if not source:
-                source = urlparse(url).netloc.removeprefix("www.") or None
-            raw_date = item.findtext("pubDate")
-            published_at = _parse_date(raw_date)
-            summary = (item.findtext("description") or "").strip() or None
-            articles.append(
-                NewsArticle(
-                    title=title,
-                    url=url,
-                    source=source,
-                    published_at=published_at,
-                    summary=summary,
-                )
+def _parse_articles(channel: ElementTree.Element, limit: int) -> list[NewsArticle]:
+    articles: list[NewsArticle] = []
+    for item in channel.findall("item"):
+        title = (item.findtext("title") or "").strip()
+        raw_url = (item.findtext("link") or "").strip()
+        url = _publisher_url(raw_url)
+        if not title or not url:
+            continue
+        source_element = item.find("source")
+        if source_element is None:
+            source_element = item.find("{*}source")
+        source = (
+            (source_element.text or "").strip()
+            if source_element is not None
+            else None
+        )
+        if not source:
+            source = urlparse(url).netloc.removeprefix("www.") or None
+        raw_date = item.findtext("pubDate")
+        published_at = _parse_date(raw_date)
+        summary = (item.findtext("description") or "").strip() or None
+        articles.append(
+            NewsArticle(
+                title=title,
+                url=url,
+                source=source,
+                published_at=published_at,
+                summary=summary,
             )
-        return articles
+        )
+        if len(articles) >= limit:
+            break
+    return articles
+
+
+def _publisher_url(value: str) -> str:
+    """Unwrap Bing's apiclick redirect so downstream fetchers see publisher URLs."""
+    parsed = urlparse(value)
+    if parsed.hostname and parsed.hostname.endswith("bing.com"):
+        destination = parse_qs(parsed.query).get("url", [])
+        if destination:
+            return unquote(destination[0])
+    return value
 
 
 def _parse_date(value: str | None) -> datetime | None:
