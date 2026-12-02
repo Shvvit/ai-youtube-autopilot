@@ -152,7 +152,7 @@ class FFmpegRenderer:
                     f"zoompan=z='{zoom}':x='{x_expr}':"
                     "y='ih/2-(ih/zoom/2)':"
                     f"d=1:s=1080x1920:fps=30,trim=duration={scene_duration:.3f},"
-                    f"settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p[{label}]"
+                    f"setpts=PTS-STARTPTS,fps=30,settb=AVTB,format=yuv420p[{label}]"
                 )
                 video_labels.append(f"[{label}]")
 
