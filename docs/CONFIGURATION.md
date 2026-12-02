@@ -8,6 +8,7 @@ never be committed.
 - `OPENROUTER_API_KEY`: API key for model calls.
 - `OPENROUTER_BASE_URL`: defaults to `https://openrouter.ai/api/v1`.
 - `OPENROUTER_MODEL`: defaults to `openrouter/free`.
+- `OPENROUTER_FALLBACK_MODELS`: optional comma-separated free model IDs; only the first two valid `:free` fallbacks are used.
 - `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`: optional attribution headers.
 
 Only `openrouter/free` or model IDs ending in `:free` are accepted. Paid model IDs are
