@@ -256,3 +256,11 @@ def test_fact_checker_prompt_requires_direct_topic_relevance() -> None:
     assert "Exact topic to verify: Badania naukowe" in client.prompt
     assert "directly cover it" in client.prompt
     assert "unrelated news event" in client.system
+
+
+def test_www_aliases_are_not_counted_as_independent_publishers():
+    from autopilot.agents.fact_check import page_url_host
+
+    assert page_url_host("https://www.example.com/article") == page_url_host(
+        "https://example.com/article"
+    )
