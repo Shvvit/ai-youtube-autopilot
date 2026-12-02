@@ -79,7 +79,7 @@ class ProductionPipeline:
         voice = await self.voice_provider.synthesize(script, output_dir / "voice")
         render = self.renderer.render(
             voice, output_dir / "render", background=background,
-            scene_assets=scene_assets, duration_seconds=max(25.25, voice.duration_seconds),
+            scene_assets=scene_assets, duration_seconds=max(30.0, voice.duration_seconds),
             title=script.title,
         )
         quality = None
