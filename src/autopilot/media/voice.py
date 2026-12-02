@@ -106,4 +106,5 @@ class EdgeTTSProvider:
             voice=voice,
             estimated_duration_seconds=script.estimated_seconds,
             duration_seconds=duration,
+            timing_is_estimated=True,
         )
