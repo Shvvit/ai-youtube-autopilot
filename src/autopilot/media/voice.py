@@ -34,7 +34,7 @@ class VoiceGenerationError(RuntimeError):
 
 
 class EdgeTTSProvider:
-    """Generate Polish narration using the optional edge-tts package.
+    """Generate Polish or English narration using the optional edge-tts package.
 
     This uses Microsoft's Edge online speech service through an unofficial client.
     Availability, quotas, and terms can change; it is not an SLA-backed free API.
