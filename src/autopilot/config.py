@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = Field(default=None, alias="OPENROUTER_API_KEY")
     openrouter_base_url: str = Field(default="https://openrouter.ai/api/v1", alias="OPENROUTER_BASE_URL")
     openrouter_model: str = Field(default="openrouter/free", alias="OPENROUTER_MODEL")
+    openrouter_fallback_models: str | None = Field(default=None, alias="OPENROUTER_FALLBACK_MODELS")
     openrouter_http_referer: str | None = Field(default=None, alias="OPENROUTER_HTTP_REFERER")
     openrouter_app_title: str = Field(default="AI YouTube Autopilot", alias="OPENROUTER_APP_TITLE")
     youtube_credentials_json: SecretStr | None = Field(default=None, alias="YOUTUBE_CREDENTIALS_JSON")
