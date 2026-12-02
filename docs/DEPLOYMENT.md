@@ -8,7 +8,7 @@ free; the `ubuntu-24.04` runner currently provides 4 vCPU and 16 GB RAM. This is
 ephemeral machine, not an always-on server. The runner is destroyed after the job finishes.
 
 The workflow can be started manually from **Actions → Create YouTube Short → Run workflow**,
-or runs once daily at 16:00 UTC. It installs FFmpeg, starts the local API only inside the
+or runs on demand when manually dispatched. The daily schedule is currently disabled. It installs FFmpeg, starts the local API only inside the
 temporary runner, submits one job, waits for the draft, and uploads the MP4 plus research
 reports as a seven-day Actions artifact. It does not publish to YouTube.
 
