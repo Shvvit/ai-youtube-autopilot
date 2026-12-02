@@ -1,4 +1,4 @@
-""""Citation-grounded claim extraction and assessment."""
+"""Citation-grounded claim extraction and assessment."""
 from __future__ import annotations
 
 import json
@@ -37,12 +37,18 @@ class FactCheckReport:
 
 
 def _extract_json(value: str) -> str:
+    """Extract a JSON object even when a model adds a short preamble or code fence."""
     cleaned = value.strip()
     if cleaned.startswith("```"):
         lines = cleaned.splitlines()
         lines = lines[1:] if lines and lines[0].startswith("```") else lines
         lines = lines[:-1] if lines and lines[-1].strip() == "```" else lines
         cleaned = "\n".join(lines).strip()
+    if not cleaned.startswith("{"):
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start >= 0 and end > start:
+            cleaned = cleaned[start : end + 1]
     return cleaned
 
 
@@ -138,10 +144,16 @@ class FactCheckAgent:
             payload = json.loads(_extract_json(result.content))
             raw = payload["assessments"]
             if not isinstance(raw, list) or len(raw) > 8:
-                raise ValueError("Invalid assessment list.")
+                raise ValueError("assessments must be a JSON array containing at most 8 items")
             parsed = [ClaimAssessment.model_validate(item) for item in raw]
         except (json.JSONDecodeError, ValidationError, KeyError, TypeError, ValueError) as exc:
-            raise ValueError("Fact-check model returned invalid structured assessments.") from exc
+            reason = f"{type(exc).__name__}: {exc}"
+            preview = " ".join(result.content.split())[:300]
+            raise ValueError(
+                "Fact-check model returned invalid structured assessments "
+                f"(model={result.model}, request_id={result.request_id or 'unknown'}, "
+                f"reason={reason}, response_preview={preview!r})."
+            ) from exc
 
         by_url = {page.final_url: page for page in fetched}
         validated: list[ClaimAssessment] = []
