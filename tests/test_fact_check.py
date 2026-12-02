@@ -122,8 +122,9 @@ def test_one_source_never_becomes_supported() -> None:
             )
 
     report = asyncio.run(FactCheckAgent(SingleSourceLLM(), make_fetcher()).check(topic))
-    assert report.assessments[0].status == "insufficient_evidence"
-    assert len(report.assessments[0].citations) == 1
+    assert report.assessments == ()
+    assert report.model == "not-called-insufficient-sources"
+    assert any("2 are required" in error for error in report.fetch_errors)
 
 
 def test_evidence_excerpt_is_bounded_and_keeps_complete_words() -> None:
