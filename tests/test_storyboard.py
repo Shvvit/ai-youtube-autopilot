@@ -48,3 +48,22 @@ def test_storyboard_rejects_unverified_claim():
     data = _storyboard("Wymyślony fakt bez źródła.")
     with pytest.raises(ValueError, match="outside the verified script"):
         asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
+
+
+
+def test_storyboard_retries_invalid_markdown_wrapped_response():
+    data = _storyboard("Potwierdzony fakt naukowy.")
+    valid = json.dumps(data, ensure_ascii=False)
+
+    class RetryClient:
+        calls = 0
+
+        async def chat(self, prompt, *, system):
+            self.calls += 1
+            content = "Niepoprawna odpowiedź" if self.calls == 1 else f"Gotowe:\n```json\n{valid}\n```"
+            return SimpleNamespace(content=content)
+
+    client = RetryClient()
+    result = asyncio.run(StoryboardAgent(client).create(_script()))
+    assert len(result.scenes) == 3
+    assert client.calls == 2
