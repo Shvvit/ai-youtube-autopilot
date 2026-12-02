@@ -230,3 +230,13 @@ def test_openrouter_moves_to_next_free_model_when_model_id_is_missing(monkeypatc
     result = asyncio.run(OpenRouterClient(settings).chat("hello"))
     assert attempted == ["provider/missing:free", "provider/valid:free"]
     assert result.content == "ok"
+
+
+def test_openrouter_rejects_insecure_base_url_before_network() -> None:
+    settings = Settings(
+        _env_file=None,
+        OPENROUTER_API_KEY="test-key",
+        OPENROUTER_BASE_URL="http://openrouter.ai/api/v1",
+    )
+    with pytest.raises(OpenRouterError, match="must be an HTTPS URL"):
+        asyncio.run(OpenRouterClient(settings).chat("hello"))
