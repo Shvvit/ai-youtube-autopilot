@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -105,7 +106,7 @@ def test_orchestrator_tries_next_topic_if_first_has_no_verified_claims(tmp_path:
     result = asyncio.run(runner.run(tmp_path / "job"))
     assert checker.calls == 2
     assert result["topic"] == "Dlaczego oceany są słone"
-    assert len(__import__("json").loads((tmp_path / "job" / "fact-check-attempts.json").read_text())) == 2
+    assert len(json.loads((tmp_path / "job" / "fact-check-attempts.json").read_text())) == 2
 
 
 def test_orchestrator_pauses_when_research_has_no_sources(tmp_path: Path):
@@ -116,7 +117,7 @@ def test_orchestrator_pauses_when_research_has_no_sources(tmp_path: Path):
         asyncio.run(runner.run(tmp_path / "job"))
 
 
-def test_orchestrator_pauses_after_three_unverified_candidates(tmp_path: Path):
+def test_orchestrator_pauses_after_all_unverified_candidates(tmp_path: Path):
     class NoEvidence:
         async def check(self, researched):
             return FactCheckReport(researched.candidate.idea.title, (), (), ("No readable pages",), "fake-model")
