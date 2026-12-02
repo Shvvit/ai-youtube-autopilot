@@ -5,7 +5,7 @@ import json
 
 from pydantic import BaseModel, Field, ValidationError
 
-from autopilot.agents.fact_check import FactCheckReport
+from autopilot.agents.fact_check import FactCheckReport, page_url_host
 from autopilot.providers.openrouter import OpenRouterClient
 
 
@@ -128,9 +128,12 @@ class ScriptAgent:
                         raise ValueError(
                             "A citation used a claim or source outside the verified evidence."
                         )
-                    if len(set(citation.source_urls)) < 2:
+                    source_hosts = {
+                        page_url_host(url) for url in citation.source_urls if page_url_host(url)
+                    }
+                    if len(source_hosts) < 2:
                         raise ValueError(
-                            "Every scripted factual claim needs two independent sources."
+                            "Every scripted factual claim needs two independent publisher hosts."
                         )
                 return script
             except (json.JSONDecodeError, ValidationError, ValueError) as exc:

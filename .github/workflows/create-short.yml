@@ -11,9 +11,6 @@ on:
         options:
           - Polish
           - English
-  schedule:
-    - cron: "0 16 * * *"
-
 permissions:
   contents: read
 

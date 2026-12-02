@@ -4,7 +4,9 @@ import pytest
 from typing import Self
 
 from autopilot.config import Settings
-from autopilot.providers.openrouter import OpenRouterClient, OpenRouterNotConfigured
+from autopilot.providers.openrouter import (
+    OpenRouterClient, OpenRouterError, OpenRouterNotConfigured,
+)
 
 
 def test_openrouter_requires_key_before_network_call() -> None:
@@ -162,3 +164,26 @@ def test_openrouter_stops_immediately_on_account_rate_limit(monkeypatch: pytest.
         asyncio.run(OpenRouterClient(settings, max_attempts=3).chat("hello"))
 
     assert calls == 1
+
+
+def test_openrouter_blocks_paid_primary_model_before_network_call() -> None:
+    settings = Settings(
+        _env_file=None,
+        OPENROUTER_API_KEY="test-key",
+        OPENROUTER_MODEL="openai/gpt-4o",
+    )
+    client = OpenRouterClient(settings)
+    with pytest.raises(OpenRouterError, match="Paid OpenRouter models are blocked"):
+        client._model_chain()
+
+
+def test_openrouter_allows_only_free_primary_and_fallback_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENROUTER_FALLBACK_MODELS", "provider/free-model:free,provider/paid-model")
+    settings = Settings(
+        _env_file=None,
+        OPENROUTER_API_KEY="test-key",
+        OPENROUTER_MODEL="provider/primary:free",
+    )
+    assert OpenRouterClient(settings)._model_chain() == (
+        "provider/primary:free", "provider/free-model:free"
+    )

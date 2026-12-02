@@ -112,3 +112,41 @@ def test_script_agent_recovers_from_markdown_and_invalid_first_response() -> Non
     script = asyncio.run(ScriptAgent(llm, max_attempts=2).generate(report))  # type: ignore[arg-type]
     assert script.title == "Raport z 2026 roku"
     assert llm.calls == 2
+
+
+def test_script_agent_rejects_two_urls_from_the_same_publisher_host() -> None:
+    report = FactCheckReport(
+        topic="Temat",
+        assessments=(
+            ClaimAssessment(
+                claim="Zespół opublikował raport w 2026 roku.",
+                status="supported",
+                confidence=0.9,
+                explanation="Dwa źródła podają tę informację.",
+                citations=[
+                    Citation(source_url="https://a.example/one", source_title="A1", quote="Raport opublikowano w 2026 roku."),
+                    Citation(source_url="https://a.example/two", source_title="A2", quote="Raport opublikowano w 2026 roku."),
+                ],
+            ),
+        ),
+        sources=(),
+        fetch_errors=(),
+        model="test",
+    )
+
+    class FakeLLM:
+        async def chat(self, prompt: str, *, system: str | None = None):
+            return type("Result", (), {
+                "content": (
+                    '{"title":"Raport z 2026 roku","hook":"Czy wiesz, co opublikował zespół?",'
+                    '"narration":"To jest dłuższa narracja, która opowiada o raporcie i jego '
+                    'znaczeniu dla widzów. Warto sprawdzić, co dokładnie ustalili badacze.",'
+                    '"closing":"Sprawdź źródła i oceń sam.","estimated_seconds":35,'
+                    '"citations":[{"claim":"Zespół opublikował raport w 2026 roku.",'
+                    '"source_urls":["https://a.example/one","https://a.example/two"]}]}'
+                ),
+                "model": "test",
+            })()
+
+    with pytest.raises(ValueError, match="independent publisher hosts"):
+        asyncio.run(ScriptAgent(FakeLLM()).generate(report))  # type: ignore[arg-type]

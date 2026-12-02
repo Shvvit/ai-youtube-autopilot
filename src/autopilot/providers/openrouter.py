@@ -54,6 +54,10 @@ class OpenRouterClient:
 
     def _model_chain(self) -> tuple[str, ...]:
         primary = self.settings.openrouter_model.strip() or "openrouter/free"
+        if primary != "openrouter/free" and not primary.endswith(":free"):
+            raise OpenRouterError(
+                "Paid OpenRouter models are blocked; select openrouter/free or a model ending in :free."
+            )
         configured = os.getenv("OPENROUTER_FALLBACK_MODELS", "")
         fallbacks = (
             tuple(item.strip() for item in configured.split(",") if item.strip())
@@ -111,6 +115,13 @@ class OpenRouterClient:
                             "OpenRouter returned HTTP 429: free-tier request limit reached "
                             "or provider rate limit active. Stopped without trying other models."
                         ) from exc
+                    # A missing model ID is provider-specific; move to the next
+                    # configured free model instead of aborting the whole chain.
+                    if status == 404:
+                        last_error = OpenRouterError(
+                            f"OpenRouter model {model} was not found (HTTP 404)."
+                        )
+                        break
                     retryable = status in {500, 502, 503, 504}
                     last_error = OpenRouterError(
                         f"OpenRouter returned HTTP {status} for model {model}."

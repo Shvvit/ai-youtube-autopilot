@@ -211,7 +211,7 @@ class WebPageFetcher:
                 # line. The RPC envelope can be nested at different depths.
                 response_text = decoded.text.lstrip()
                 if response_text.startswith(")]}'"):
-                    response_text = response_text.split("\\n", 1)[-1]
+                    response_text = response_text.split("\n", 1)[-1]
                 decoder = json.JSONDecoder()
                 payload = None
                 for offset, char in enumerate(response_text):
