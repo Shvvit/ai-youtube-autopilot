@@ -97,3 +97,12 @@ def test_storyboard_rejects_missing_refs_on_non_closing_scene():
     data["scenes"][1]["claim_refs"] = []
     with pytest.raises(ValueError, match="Only the final scene may omit claim_refs"):
         asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
+
+
+def test_storyboard_rejects_reordered_narration_excerpts():
+    data = _storyboard("Potwierdzony fakt naukowy.")
+    data["scenes"][0]["narration"], data["scenes"][1]["narration"] = (
+        data["scenes"][1]["narration"], data["scenes"][0]["narration"]
+    )
+    with pytest.raises(ValueError, match="original script order"):
+        asyncio.run(StoryboardAgent(FakeClient(json.dumps(data))).create(_script()))
