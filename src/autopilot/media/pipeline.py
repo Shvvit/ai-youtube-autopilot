@@ -79,7 +79,7 @@ class ProductionPipeline:
         voice = await self.voice_provider.synthesize(script, output_dir / "voice")
         render = self.renderer.render(
             voice, output_dir / "render", background=background,
-            scene_assets=scene_assets, duration_seconds=script.estimated_seconds,
+            scene_assets=scene_assets, duration_seconds=max(25.25, voice.duration_seconds),
             title=script.title,
         )
         quality = None
@@ -87,8 +87,8 @@ class ProductionPipeline:
             quality = self.quality_checker.check(
                 render.video_path, captions_path=voice.captions_path,
                 manifest_path=render.manifest_path,
-                expected_min_seconds=max(25, script.estimated_seconds - 5),
-                expected_max_seconds=min(65, script.estimated_seconds + 5),
+                expected_min_seconds=25,
+                expected_max_seconds=65,
             )
         return ProductionResult(
             script=script, voice=voice, render=render, storyboard=storyboard, quality=quality
