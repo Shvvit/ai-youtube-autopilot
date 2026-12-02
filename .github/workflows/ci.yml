@@ -41,3 +41,27 @@ jobs:
         run: cp .env.example .env && docker compose config --quiet
       - name: Build remote worker image
         run: docker build --tag ai-youtube-autopilot:ci .
+
+  ffmpeg-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Setup FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
+        with:
+          ffmpeg-version: release
+      - name: Verify FFmpeg filters
+        run: |
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          ffmpeg -filters | grep -E '[[:space:]]subtitles[[:space:]]'
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Render a real three-scene video without external APIs
+        run: python -m pytest tests/test_ffmpeg_integration.py -q
