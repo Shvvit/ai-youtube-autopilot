@@ -81,8 +81,10 @@ class WikimediaCommonsProvider:
             if not self._allowed_license(license_name):
                 continue
             image_url = info.get("url", "")
-            parsed = urlsplit(image_url)
             page_url = info.get("descriptionurl", "")
+            if not isinstance(image_url, str) or not isinstance(page_url, str):
+                continue
+            parsed = urlsplit(image_url)
             page_parts = urlsplit(page_url)
             try:
                 image_port, page_port = parsed.port, page_parts.port
