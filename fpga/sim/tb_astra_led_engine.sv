@@ -2,10 +2,9 @@
 
 module tb_astra_led_engine;
     logic clk = 1'b0;
-    logic reset_n = 1'b0;
+    logic reset_n = 1'b1;
     logic [5:0] leds;
 
-    // Eight clock cycles per LED step keeps this test short and deterministic.
     astra_led_engine #(
         .CLK_HZ(8),
         .STEPS_PER_SECOND(1)
@@ -23,6 +22,8 @@ module tb_astra_led_engine;
     endtask
 
     initial begin
+        // Generate a real active-low reset edge for deterministic simulation.
+        #1 reset_n = 1'b0;
         #1;
         if (leds !== 6'b000001)
             $fatal(1, "reset state wrong: %b", leds);
