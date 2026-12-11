@@ -31,6 +31,18 @@ jobs:
       - name: Check lint
         run: ruff check .
 
+  fpga-simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog
+      - name: Simulate ASTRA FPGA LED engine
+        run: make -C fpga test
+
   docker-build:
     runs-on: ubuntu-latest
     needs: test
